@@ -33,16 +33,16 @@
         · généré le {{ d.created_at.strftime("%d.%m.%Y %H:%M") }}
         {% if d.sent_at %}· envoyé le {{ d.sent_at.strftime("%d.%m.%Y %H:%M") }}{% if d.sent_to %} à {{ d.sent_to }}{% endif %}{% endif %}</p>
     </div>
-    <span class="status status-draft-{{ d.status }}">{{ labels.get(d.status, d.status) }}</span>
+    <span class="status status-draft-{{ d.status }}" data-tip="{{ TIPS.get('draft_' ~ d.status, '') }}" tabindex="0">{{ labels.get(d.status, d.status) }}</span>
   </header>
   <pre class="draft-text">{{ d.generated_text }}</pre>
   <div class="draft-actions">
-    {% for target, text, cls in (("validated", "Valider", "btn-small"), ("draft", "Remettre en brouillon", "btn-small"), ("sent", "Marquer comme envoyé", "btn-primary")) %}
+    {% for target, text, cls, tip in (("validated", "Valider", "btn-small", TIPS.btn_validate), ("draft", "Remettre en brouillon", "btn-small", TIPS.btn_back_to_draft), ("sent", "Marquer comme envoyé", "btn-primary", TIPS.btn_mark_sent)) %}
     {% if target in transitions.get(d.status, []) %}
     <form method="post" action="/prospection/{{ d.id }}/status" class="inline-form">
       <input type="hidden" name="status" value="{{ target }}">
       <input type="hidden" name="back" value="{{ status }}">
-      <button type="submit" class="{{ cls }}">{{ text }}</button>
+      <button type="submit" class="{{ cls }}" data-tip="{{ tip }}">{{ text }}</button>
     </form>
     {% endif %}
     {% endfor %}
@@ -53,7 +53,7 @@
     <input type="hidden" name="back" value="{{ status }}">
     <label for="recipient-{{ d.id }}">Destinataire (contact de l'agence)</label>
     <input type="email" id="recipient-{{ d.id }}" name="recipient" value="{{ agency_email or '' }}" required maxlength="320" placeholder="contact@agence.ch" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>
-    <button type="submit" class="btn-primary" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>Envoyer</button>
+    <button type="submit" class="btn-primary" data-tip="{{ TIPS.btn_send }}" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>Envoyer</button>
     {% if not smtp_ready %}
     <p class="muted small">Envoi direct non configuré (<code>SMTP_HOST</code>, <code>SMTP_FROM</code>) : envoyez depuis votre messagerie, puis marquez le brouillon comme envoyé.</p>
     {% elif placeholders.get(d.id) %}

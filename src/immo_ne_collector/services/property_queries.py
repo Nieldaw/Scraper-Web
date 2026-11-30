@@ -94,6 +94,48 @@ TOOLTIPS: dict[str, str] = {
     "estimated": "Prix de la page de résultats : peut être inexact. Non confirmé sur la fiche.",
     "processed": "Vous avez marqué ce bien comme traité.",
     "sitn": "Vérification de la parcelle au registre foncier (SITN). Il faut une adresse complète : rue, numéro et commune.",
+    # Interface générale
+    "theme": "Basculer entre le mode clair et le mode sombre. Le choix est mémorisé sur ce navigateur.",
+    "tour": "Relance la visite guidée de l'interface.",
+    # Fiche d'un bien
+    "btn_processed": "Retire ce bien de la liste « Non traités ». Réversible à tout moment.",
+    "btn_unprocessed": "Remet ce bien dans la liste « Non traités ».",
+    "btn_email": "Prépare un brouillon d'e-mail pour ce bien (10 à 30 s, quelques centimes d'API). "
+    "Rien n'est envoyé : le brouillon apparaît dans Prospection.",
+    "btn_mandate": "Ouvre le formulaire de mandat pré-rempli : même ville et type, prix et surface ±20 %, "
+    "pièces ±1.",
+    "btn_original": "Ouvre l'annonce sur le site d'origine, dans un nouvel onglet.",
+    "notes": "Vos notes sur ce bien (visite, appel, impressions…). Visibles seulement dans cette application.",
+    "agency": "Agence ou annonceur indiqué dans l'annonce.",
+    "sources": "Un même bien peut être publié sur plusieurs sites : les doublons probables sont "
+    "regroupés, prudemment.",
+    # Collectes
+    "run_SUCCESS": "Toutes les sources ont répondu sans problème.",
+    "run_WARNING": "La collecte a abouti, mais une source a signalé un problème (blocage, fiches non lues…). "
+    "Dépliez pour le détail.",
+    "run_PARTIAL": "Au moins une source a échoué ; les autres ont été enregistrées.",
+    "run_FAILED": "La collecte s'est arrêtée sur une erreur. Dépliez pour voir le message.",
+    "run_RUNNING": "Collecte en cours : la page se met à jour toute seule.",
+    "src_PASS": "Source lue sans problème pour ce canton.",
+    "src_WARNING": "Source lue, mais avec un avertissement (voir ci-dessous).",
+    "src_FAIL": "Source en échec pour ce canton (voir la cause ci-dessous).",
+    "btn_new_run": "Ouvre la Configuration pour lancer une nouvelle collecte.",
+    "btn_launch": "Démarre la collecte en arrière-plan avec les sources, cantons et limites choisis. "
+    "Une seule collecte à la fois.",
+    "btn_upload": "Analyse une page de résultats enregistrée depuis votre navigateur (Ctrl+S). "
+    "Seules les ventes du canton choisi sont gardées.",
+    # Mandats
+    "btn_new_mandate": "Enregistre une recherche (villes, type, prix, pièces, surface) pour la retrouver "
+    "en un clic.",
+    "btn_create_mandate": "Enregistre ce mandat. Rien n'est envoyé : c'est une liste à consulter.",
+    # Prospection
+    "draft_draft": "Généré par l'IA, pas encore relu.",
+    "draft_validated": "Relu et approuvé : peut être envoyé.",
+    "draft_sent": "Envoyé (date et destinataire enregistrés). N'est plus modifiable.",
+    "btn_validate": "Vous avez relu le texte et l'approuvez. Le bouton Envoyer apparaît.",
+    "btn_back_to_draft": "Repasse le brouillon en « à relire ».",
+    "btn_mark_sent": "À utiliser si vous avez envoyé l'e-mail depuis votre propre messagerie.",
+    "btn_send": "Envoie l'e-mail maintenant à l'adresse indiquée. Vérifiez-la avant de cliquer.",
 }
 
 

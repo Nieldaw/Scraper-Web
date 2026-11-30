@@ -14,7 +14,7 @@
 <section>
   <h2>Dernière collecte</h2>
   {% if last_run %}
-  <p><span class="status status-{{ last_run.status | lower }}">{{ {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"}.get(last_run.status, last_run.status) }}</span>
+  <p><span class="status status-{{ last_run.status | lower }}" data-tip="{{ TIPS.get('run_' ~ last_run.status, '') }}" tabindex="0">{{ {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"}.get(last_run.status, last_run.status) }}</span>
     le {{ last_run.started_at.strftime("%d.%m.%Y %H:%M") }}
     — <a href="/runs">voir le détail</a></p>
   {% if last_run.error %}<div class="notice notice-error"><pre>{{ last_run.error }}</pre></div>{% endif %}

@@ -51,7 +51,7 @@
     <p class="muted small">Sans les fiches, les prix Anibis de la page de résultats sont inexacts : ils sont alors marqués « non vérifiés ».</p>
   </fieldset>
 
-  <button type="submit" {{ "disabled" if running }}>{{ icon("clock") }}Lancer la collecte</button>
+  <button type="submit" {{ "disabled" if running }} data-tip="{{ TIPS.btn_launch }}">{{ icon("clock") }}Lancer la collecte</button>
 </form>
 
 <section class="settings" id="import-html">
@@ -75,7 +75,7 @@
         <select name="canton"><option value="all">Toute la Romandie</option>{% for c in cantons %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
     </div>
     <label>Fichier HTML <input type="file" name="html_file" accept=".html,.htm,text/html" required></label>
-    <button type="submit">{{ icon("clock") }}Uploader une page HTML</button>
+    <button type="submit" data-tip="{{ TIPS.btn_upload }}">{{ icon("clock") }}Uploader une page HTML</button>
   </form>
 </section>
 {% endblock %}

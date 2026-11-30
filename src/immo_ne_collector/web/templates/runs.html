@@ -7,7 +7,7 @@
     <h1>Collectes</h1>
     <p class="muted">Historique des exécutions, avec le détail des avertissements et erreurs par source.</p>
   </div>
-  <a class="btn" href="/settings">{{ icon("plus") }}Nouvelle collecte</a>
+  <a class="btn" href="/settings" data-tip="{{ TIPS.btn_new_run }}">{{ icon("plus") }}Nouvelle collecte</a>
 </header>
 
 {% if launched %}
@@ -19,7 +19,7 @@
   {% set run = r.run %}
   <details class="run" {{ "open" if loop.first or run.status in ("FAILED", "PARTIAL") and loop.index <= 3 }}>
     <summary>
-      <span class="status status-{{ run.status | lower }}">{{ {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"}.get(run.status, run.status) }}</span>
+      <span class="status status-{{ run.status | lower }}" data-tip="{{ TIPS.get('run_' ~ run.status, '') }}">{{ {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"}.get(run.status, run.status) }}</span>
       <span class="run-when">{{ run.started_at.strftime("%d.%m.%Y %H:%M") }}</span>
       <span class="muted">{% if r.stats.cantons %}{{ r.stats.cantons | join(", ") }} · {{ r.stats.sources | join(", ") }}{% endif %}</span>
       <span class="run-counts muted">
@@ -39,7 +39,7 @@
         {% for d in r.stats.details %}
         <section class="src src-{{ d.status | lower }}">
           <h3>{{ source_labels.get(d.source, d.source) }} · {{ d.canton }}
-            <span class="status status-{{ d.status | lower }}">{{ {"PASS":"OK","WARNING":"Avertissement","FAIL":"Échec"}.get(d.status, d.status) }}</span></h3>
+            <span class="status status-{{ d.status | lower }}" data-tip="{{ TIPS.get('src_' ~ d.status, '') }}" tabindex="0">{{ {"PASS":"OK","WARNING":"Avertissement","FAIL":"Échec"}.get(d.status, d.status) }}</span></h3>
           <p class="muted small">
             pages {{ d.pages_fetched }}/{{ d.pages_requested }} (cache : {{ d.pages_from_cache }}) ·
             {{ d.detected }} détectées · {{ d.kept }} dans le canton · {{ d.collected }} collectées

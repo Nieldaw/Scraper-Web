@@ -33,6 +33,7 @@ services/email_sending.py    envoi SMTP d'un brouillon validé (bouton « Envoye
 services/apify_import.py     items Apify → source_listings (même chaîne que les scrapers)
 api/routes.py                API JSON
 web/routes.py + templates/   interface HTML (pages, fiches, prospection)
+web/static/ui.js             thème clair/sombre + infobulles Tippy.js
 ```
 
 ### Fichiers qui comptent
@@ -439,7 +440,26 @@ Si une source bloque (403/429), on la désactive et on le documente.
 
 ---
 
-## 10. Base de données et migrations
+## 10. Interface : thème et infobulles
+
+- **Thème** : sombre par défaut ; `<html data-theme="light">` active le thème clair. Toutes les couleurs
+  passent par les variables CSS de `:root` (début de `style.css`), redéfinies sous
+  `:root[data-theme="light"]`. **N'écrivez pas de couleur en dur** pour un texte ou un fond d'état :
+  ajoutez un jeton dans les deux blocs (`tests/test_ui_theme_tooltips_notes.py` vérifie que le thème clair
+  redéfinit chaque jeton). `--accent` sert de fond ; pour du texte vert, utilisez `--accent-text`.
+  Le choix est stocké dans `localStorage["immo-theme"]` et appliqué par un petit script en tête de
+  `base.html`, avant l'affichage.
+- **Infobulles** : ajoutez `data-tip="{{ TIPS.ma_cle }}"` (texte dans `TOOLTIPS`,
+  `services/property_queries.py`) à n'importe quel élément ; ajoutez `tabindex="0"` s'il n'est pas déjà
+  focalisable (span, dt). `ui.js` délègue Tippy.js (6.3.7, Popper 2.11.8, unpkg) sur `<body>` : le contenu
+  chargé par HTMX est couvert sans réinitialisation. Hors ligne, l'infobulle CSS `[data-tip]::after` sert de
+  secours. Un bouton `disabled` n'affiche pas d'infobulle (pas d'évènement souris).
+- **Notes** : `POST /properties/{id}/notes` (10 000 caractères max, vide = effacement). Jamais touchées par
+  `persistence.py`, absentes des exports et de l'API.
+
+---
+
+## 11. Base de données et migrations
 
 ```bash
 alembic revision -m "ajoute telle colonne"    # puis éditer le fichier créé dans migrations/versions/
@@ -449,12 +469,12 @@ make migrate                                   # alembic upgrade head
 - Modifier `models.py` **et** écrire la migration (les tests recréent le schéma depuis les modèles, donc une
   migration oubliée passe les tests mais casse l'installation Docker, qui exécute `alembic upgrade head` au
   démarrage).
-- Dernière migration : `20261130_0007_email_drafts_sent_to.py`.
+- Dernière migration : `20261130_0008_property_notes.py` (`properties.notes`, `notes_updated_at`).
 - **Tout effacer** (installation Docker, base comprise) : `docker compose -f docker-compose.app.yml down -v`.
 
 ---
 
-## 11. Packaging pour l'utilisateur
+## 12. Packaging pour l'utilisateur
 
 ```bash
 make package        # → dist/immo-collector.zip
@@ -484,7 +504,7 @@ Diagnostic côté utilisateur : `docker compose -f docker-compose.app.yml logs a
 
 ---
 
-## 12. Particularités du dépôt
+## 13. Particularités du dépôt
 
 - `Dockerfile` (dev) copie un `requirements.txt` qui n'existe pas : le service compose `scraper` ne se construit
   pas tel quel ; il utilise aussi un `DATABASE_URL` sans `+asyncpg`. Pour l'application, utiliser

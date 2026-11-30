@@ -94,9 +94,12 @@ Vous pouvez relancer une collecte quand vous voulez (par exemple chaque matin) p
 
 ## 4. Les onglets, un par un
 
-La barre de gauche donne accès à toutes les pages. La barre du haut contient une **recherche rapide** : elle
-ouvre la page *Propriétés* filtrée sur le texte saisi. Survolez les statuts, onglets et filtres : une
-infobulle explique chacun d'eux.
+La barre de gauche donne accès à toutes les pages. La barre du haut contient une **recherche rapide** (elle
+ouvre la page *Propriétés* filtrée sur le texte saisi) et, à droite, le bouton **Mode clair / Mode sombre** :
+votre choix est retenu par le navigateur.
+
+Survolez (ou sélectionnez au clavier) un bouton, un statut, un onglet ou un filtre : une **infobulle**
+explique à quoi il sert.
 
 ### Tableau de bord
 
@@ -138,6 +141,11 @@ ajoute une ligne.
 En bas, le tableau des **annonces sources** : un même bien peut être publié sur plusieurs sites. Les doublons
 probables sont regroupés, mais prudemment : en cas de doute, deux annonces restent séparées. Chaque ligne a un
 lien vers l'annonce d'origine.
+
+**Mes notes** : un champ libre pour noter ce que vous voulez sur le bien (appel à l'agence, visite,
+impressions…). Cliquez sur **Enregistrer les notes** ; la date de dernière modification s'affiche dessous.
+Pour effacer, videz le champ et enregistrez. Les notes restent dans l'application : elles ne sont ni
+envoyées, ni exportées, et une nouvelle collecte ne les efface pas.
 
 Trois boutons sont utiles :
 

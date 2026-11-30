@@ -5,11 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Immo Collector{% endblock %}</title>
+  <script>
+    // Thème choisi (mémorisé) appliqué avant l'affichage : pas de flash sombre → clair.
+    try { if (localStorage.getItem("immo-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+  </script>
   <link rel="stylesheet" href="https://unpkg.com/driver.js@1.3.1/dist/driver.css">
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
   <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
   <script src="https://unpkg.com/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+  <script src="https://unpkg.com/@popperjs/core@2.11.8/dist/umd/popper.min.js" defer></script>
+  <script src="https://unpkg.com/tippy.js@6.3.7/dist/tippy-bundle.umd.min.js" defer></script>
   <script src="{{ url_for('static', path='tour.js') }}" defer></script>
+  <script src="{{ url_for('static', path='ui.js') }}" defer></script>
 </head>
 <body>
   <input type="checkbox" id="nav-toggle" class="nav-toggle" hidden>
@@ -29,7 +36,7 @@
         <a href="/chat" class="{{ 'active' if active == 'chat' }}">{{ icon("chat") }}Chat</a>
         <a href="/account" class="{{ 'active' if active == 'account' }}">{{ icon("user") }}User &amp; Account</a>
       </nav>
-      <a class="tour-link" href="/properties?tour=1">{{ icon("help") }}Visite guidée</a>
+      <a class="tour-link" href="/properties?tour=1" data-tip="{{ TIPS.tour }}">{{ icon("help") }}Visite guidée</a>
       <div class="sidebar-foot">
         <span class="avatar">IC</span>
         <span><strong>Collecteur</strong><small>Romandie · vente</small></span>
@@ -42,6 +49,9 @@
           {{ icon("search") }}
           <input type="search" name="q" placeholder="Rechercher un bien, une ville…" aria-label="Rechercher">
         </form>
+        <button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" data-tip="{{ TIPS.theme }}">
+          <span class="theme-ico" aria-hidden="true">☀</span><span class="theme-label">Mode clair</span>
+        </button>
       </header>
       <main class="content">
         {% block content %}{% endblock %}

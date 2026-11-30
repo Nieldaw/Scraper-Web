@@ -1,5 +1,6 @@
 """Pages HTML (Jinja2 + HTMX) : tableau de bord, propriétés, mandats."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlencode
@@ -70,7 +71,7 @@ from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-templates.env.globals.update(status_fr=status_display, TIPS=TOOLTIPS)
+templates.env.globals.update(status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ)
 
 router = APIRouter(include_in_schema=False)
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -221,7 +222,32 @@ async def property_detail(property_id: UUID, request: Request, session: SessionD
         map_query=", ".join(p for p in (row.postal_code, row.city) if p),
         listing_agencies={str(l.id): extract_agency_name(l.raw_data) for l in listings},
         field_labels=FIELD_LABELS,
+        notes=row.notes or "",
+        notes_updated_at=row.notes_updated_at,
+        notes_saved=request.query_params.get("notes") == "saved",
+        notes_max=NOTES_MAX_CHARS,
     )
+
+
+NOTES_MAX_CHARS = 10_000
+
+
+@router.post("/properties/{property_id}/notes")
+async def save_notes(
+    property_id: UUID,
+    session: SessionDep,
+    notes: Annotated[str, Form(max_length=NOTES_MAX_CHARS)] = "",
+):
+    """Enregistre les notes libres du bien (texte vide = notes effacées)."""
+    row = await get_property(session, property_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Bien introuvable")
+    cleaned = notes.replace("\r\n", "\n").strip()
+    if cleaned != (row.notes or ""):
+        row.notes = cleaned or None
+        row.notes_updated_at = datetime.now(UTC) if cleaned else None
+        await session.commit()
+    return RedirectResponse(f"/properties/{property_id}?notes=saved#notes", status_code=303)
 
 
 @router.post("/properties/{property_id}/processed")

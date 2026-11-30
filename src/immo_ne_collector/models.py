@@ -63,6 +63,9 @@ class Property(Base):
     )
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
+    # Notes libres de l'utilisateur (fiche du bien) ; jamais écrasées par une collecte.
+    notes: Mapped[str | None] = mapped_column(Text)
+    notes_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     needs_completion: Mapped[bool] = mapped_column(Boolean, default=False)
     completion_reason: Mapped[str | None] = mapped_column(String(120))
     sitn_eligible: Mapped[bool] = mapped_column(Boolean, default=False)
