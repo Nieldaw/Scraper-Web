@@ -4,6 +4,7 @@
 {% block title %}Propriétés – Immo Collector{% endblock %}
 {% block content %}
 {% call page_header("Propriétés", "Annonces de vente collectées et dédupliquées.") %}
+  {{ button("Vérifier les doublons", href="/doublons", icon_name="copy", tip=TIPS.btn_duplicates, cls="dup-btn") }}
   {{ button("Nouveau mandat", variant="primary", href="/mandates", icon_name="plus", tip=TIPS.btn_new_mandate, attrs='data-tour="new-mandate"') }}
 {% endcall %}
 

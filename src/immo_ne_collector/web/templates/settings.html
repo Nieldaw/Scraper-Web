@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_components.html" import page_header, button, alert, toast, LINK, INPUT, SELECT, CHECKBOX, CHECK_LABEL, LABEL, HINT, CARD, H2 with context %}
+{% from "_components.html" import page_header, button, badge, alert, toast, LINK, INPUT, SELECT, CHECKBOX, CHECK_LABEL, LABEL, HINT, CARD, H2 with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Configuration – Immo Collector{% endblock %}
 {% block content %}
@@ -17,8 +17,10 @@
     {% for key, label in enabled_sources.items() %}
       <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface-2 p-4">
         <input class="{{ CHECKBOX }} mt-0.5" type="checkbox" name="sources" value="{{ key }}" {{ "checked" if key in values.sources }}>
-        <span class="space-y-1"><span class="block text-sm font-medium text-fg">{{ label }}</span>
-          {% if source_notes.get(key) %}<span class="block {{ HINT }}">{{ source_notes[key] }}</span>{% endif %}</span>
+        <span class="space-y-1"><span class="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">{{ label }}
+            {% if key in apify_sources %}{{ badge("via Apify", "accent", focusable=False) }}{% endif %}</span>
+          {% if source_notes.get(key) %}<span class="block {{ HINT }}">{{ source_notes[key] }}</span>{% endif %}
+          {% if key in apify_sources and apify_problem %}<span class="apify-problem flex items-start gap-1 text-xs text-warning">{{ icon("alert", 12) }}<span>Apify non prêt : {{ apify_problem }}.</span></span>{% endif %}</span>
       </label>
     {% endfor %}
     {% for key, label in disabled_sources.items() %}

@@ -108,6 +108,12 @@ TOOLTIPS: dict[str, str] = {
     "collecte récente.",
     "btn_export": "Télécharge en CSV tous les biens qui correspondent aux filtres actuels "
     "(toutes les pages). Séparateur point-virgule, s'ouvre directement dans Excel.",
+    "btn_duplicates": "Liste les paires de biens qui se ressemblent beaucoup (même localité, "
+    "titre, adresse, prix, surface, pièces) pour les comparer vous-même. Rien n'est fusionné.",
+    "dup_score": "Similarité entre les deux biens, de 0 à 100 %. Elle combine titre et adresse "
+    "(comparaison souple des mots) avec prix, surface, pièces, localité et type.",
+    "dup_threshold": "Score minimal affiché. 80 % montre plus de paires (avec des faux positifs) ; "
+    "90 % et plus, surtout de vrais doublons.",
     "select": "Sélectionner ce bien pour une action groupée.",
     "select_page": "Sélectionne tous les biens de la page affichée.",
     "bulk_processed": "Marque les biens sélectionnés comme traités. Réversible.",
@@ -145,7 +151,8 @@ TOOLTIPS: dict[str, str] = {
     "src_WARNING": "Source lue, mais avec un avertissement (voir ci-dessous).",
     "src_FAIL": "Source en échec pour ce canton (voir la cause ci-dessous).",
     "btn_new_run": "Ouvre la Configuration pour lancer une nouvelle collecte.",
-    "btn_launch": "Démarre la collecte en arrière-plan avec les sources, cantons et limites choisis. "
+    "btn_launch": "Démarre la collecte en arrière-plan avec les sources, cantons et limites "
+    "choisis : Anibis et Lookmove en direct, Homegate et ImmoScout24 via Apify. "
     "Une seule collecte à la fois.",
     "btn_upload": "Analyse une page de résultats enregistrée depuis votre navigateur (Ctrl+S). "
     "Seules les ventes du canton choisi sont gardées.",

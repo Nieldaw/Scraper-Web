@@ -144,6 +144,13 @@ est réservé aux biens *traités*.
 actuels, toutes les pages comprises (5 000 au plus). Le fichier s'ouvre directement dans Excel : séparateur
 point-virgule, accents conservés. Il a les mêmes colonnes que l'export MASTER ; vos notes n'y figurent pas.
 
+**Vérifier les doublons** (en haut à droite) : ouvre une page qui liste les paires de biens d'une même
+localité qui se ressemblent fortement (titre, adresse, prix, surface, pièces), avec un score de similarité.
+Par défaut, les paires à 80 % ou plus sont affichées ; choisissez 85, 90 ou 95 % pour ne garder que les plus
+proches. Les deux biens sont présentés côte à côte, cliquez sur une carte pour ouvrir sa fiche. **Rien n'est
+fusionné** : c'est à vous de juger. Deux biens d'une même promotion (même surface, prix voisins) peuvent
+sortir avec un score élevé sans être des doublons.
+
 **Sélection multiple** : chaque carte a une case à cocher en haut à droite. « Tout sélectionner (page) »
 coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en bas de l'écran :
 
@@ -232,9 +239,18 @@ Cliquez sur une collecte pour voir le détail **par site et par canton**, avec l
 
 Pour lancer une collecte sans rien taper :
 
-1. **Sources** : Anibis, Lookmove, Homegate et ImmoScout24, toutes cochées par défaut. Homegate et
-   ImmoScout24 bloquent souvent les programmes automatiques. Dans ce cas, la source apparaît en échec dans
-   *Collectes*, et l'application ne cherche pas à contourner le blocage. Le passage par Apify est prévu.
+1. **Sources** : Anibis, Lookmove, Homegate et ImmoScout24. Un seul bouton lance tout ; l'application
+   choisit elle-même le moyen de collecte :
+   - **Anibis et Lookmove** sont lus directement ;
+   - **Homegate et ImmoScout24** (badge *via Apify*) passent par le service Apify, car ces sites bloquent
+     les programmes automatiques. Apify est **payant** : comptez « Annonces max » par canton et par site
+     (20 si le champ est vide, 100 au plus). Le coût apparaît dans *Coûts Apify*.
+
+   Toutes les sources sont cochées par défaut, sauf Homegate et ImmoScout24 tant qu'Apify n'est pas prêt
+   (clé `APIFY_TOKEN` absente du fichier `.env` ou module Apify non installé) : la raison s'affiche alors
+   sous ces deux sources.
+
+   Les sites sont collectés l'un après l'autre ; chacun apparaît comme une ligne distincte dans *Collectes*.
 2. **Cantons** : NE est coché par défaut ; cochez les autres si besoin.
 3. **Limites** (volontairement basses, par respect des sites) :
    - pages par site et canton : de 1 à 5, 5 par défaut ;

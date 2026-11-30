@@ -1,8 +1,9 @@
-"""Lancement d'une collecte en arrière-plan depuis l'interface web.
+"""Formulaire de collecte (page Configuration) : validation, arguments, suivi des runs.
 
-La collecte tourne dans un *sous-processus* (`python -m immo_ne_collector.jobs.daily_collect`)
-pour ne pas bloquer le serveur web. Les arguments sont validés puis passés en liste (pas de
-shell). Une seule collecte à la fois.
+Le lancement lui-même (scrapers natifs ou Apify selon la source) est fait par
+``services/scraping_manager.py``. Ici : validation du formulaire, ligne de commande du job natif
+(`python -m immo_ne_collector.jobs.daily_collect`, arguments en liste, sans shell) et
+consignation d'un sous-processus mort sans avoir enregistré son run.
 """
 
 import asyncio
@@ -21,8 +22,8 @@ from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 ROOT = Path(__file__).resolve().parents[3]
 LOG_DIR = ROOT / "data" / "logs"
 
-# Sources activables depuis l'interface. Homegate/ImmoScout24 : accès direct souvent bloqué par
-# leur protection anti-bot ; la collecte s'arrête alors proprement (source en échec). Apify à venir.
+# Sources activables depuis l'interface. Homegate/ImmoScout24 passent par Apify (leur accès direct
+# est bloqué par une protection anti-bot, qu'on ne contourne pas) : voir scraping_manager.
 ENABLED_SOURCES: dict[str, str] = {
     "anibis": "Anibis",
     "lookmove": "Lookmove",
@@ -30,22 +31,17 @@ ENABLED_SOURCES: dict[str, str] = {
     "immoscout": "ImmoScout24",
 }
 # Notes affichées sous le nom de la source dans la page Configuration.
-SOURCE_NOTES: dict[str, str] = {
-    "homegate": "Accès direct souvent bloqué (protection anti-bot) : la source est alors signalée "
-    "en échec, sans contournement. Passage par Apify prévu.",
-    "immoscout": "Accès direct souvent bloqué (protection anti-bot) : la source est alors signalée "
-    "en échec, sans contournement. Passage par Apify prévu.",
-}
+_APIFY_NOTE = (
+    "Collectée via Apify (service payant) : « Annonces max » par canton, 20 si vide, 100 au plus. "
+    "Coût visible dans « Coûts Apify »."
+)
+SOURCE_NOTES: dict[str, str] = {"homegate": _APIFY_NOTE, "immoscout": _APIFY_NOTE}
 DISABLED_SOURCES: dict[str, str] = {}
 MAX_PAGES_UI = 5
 MAX_LISTINGS_UI = 500
 MAX_DETAILS_UI = 100
 STALE_AFTER = timedelta(hours=2)
 LOG_TAIL_CHARS = 1500
-
-_process: asyncio.subprocess.Process | None = None
-_watchers: set[asyncio.Task] = set()
-
 
 class CollectionBusyError(RuntimeError):
     pass
@@ -157,10 +153,7 @@ async def _watch(
     process: asyncio.subprocess.Process, log_path: Path, launched_at: datetime
 ) -> None:
     """Si le sous-processus échoue sans avoir enregistré de run, on le consigne en base."""
-    global _process
     code = await process.wait()
-    if _process is process:
-        _process = None
     if code == 0:
         return
     message = f"Le processus de collecte s'est terminé avec le code {code}.\n{_tail(log_path)}"
@@ -182,30 +175,3 @@ async def _watch(
         run.finished_at = datetime.now(UTC)
         run.error = f"{message}\nJournal : {log_path.relative_to(ROOT)}"
         await session.commit()
-
-
-async def launch_collection(request: CollectionRequest) -> Path:
-    """Démarre la collecte. Retourne le chemin du journal. Lève CollectionBusyError."""
-    global _process
-    if _process is not None and _process.returncode is None:
-        raise CollectionBusyError("Une collecte est déjà en cours de démarrage ou d'exécution.")
-    async with AsyncSessionLocal() as session:
-        if await running_collection(session) is not None:
-            raise CollectionBusyError("Une collecte est déjà en cours.")
-
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    launched_at = datetime.now(UTC)
-    log_path = LOG_DIR / f"collect_{launched_at.strftime('%Y%m%dT%H%M%SZ')}.log"
-    with log_path.open("wb") as log_file:
-        process = await asyncio.create_subprocess_exec(
-            *build_argv(request),
-            cwd=ROOT,
-            stdout=log_file,
-            stderr=asyncio.subprocess.STDOUT,
-            stdin=asyncio.subprocess.DEVNULL,
-        )
-    _process = process
-    task = asyncio.create_task(_watch(process, log_path, launched_at))
-    _watchers.add(task)
-    task.add_done_callback(_watchers.discard)
-    return log_path

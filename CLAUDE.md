@@ -27,7 +27,7 @@ Collection and export are driven by CLI scripts in `scripts/` (not Typer entry p
 - `parse_cached_{anibis,lookmove,homegate,immoscout}_to_db.py` – parse cached HTML into the DB offline
 - `audit_sale_collection.py --all-romandie --sources anibis,lookmove --max-pages 3 --use-cache` – PASS/WARNING/FAIL audit
 - `export_csv.py`, `summarize_quality_report.py`, `run_mandate.py`
-- `collect_apify_to_db.py --cantons NE --max-items 20 [--from-json F] [--dry-run]` – Apify actor → same normalize/filter/persist chain (`services/apify_import.py`), cost logged in `apify_usage`
+- `collect_apify_to_db.py [--platform homegate|immoscout] --cantons NE --max-items 20 [--from-json F] [--dry-run] [--record-run]` – Apify actor → same normalize/filter/persist chain (`services/apify_import.py`), cost logged in `apify_usage`; `--record-run` writes a `daily_runs` row
 - `generate_emails.py` – Anthropic-generated drafts in `email_drafts`
 - `seed_mock_drafts.py [--delete]` – 3 hand-written mock drafts (one per status) to preview /prospection without an API key
 
@@ -37,11 +37,12 @@ Outputs go to `data/exports/` (global) and `data/exports/by_canton/<CANTON>/` (m
 
 Pipeline (all under `src/immo_ne_collector/`):
 
-1. **`scrapers/`** – each source subclasses `BaseScraper` (`base.py`) and yields `RawListing` (pydantic, `extra="forbid"`, raw string fields like `price_raw`). `collect_safe()` wraps collection with `safety.py` (rate limiter, page caps, stop-on-block). `http_fetcher.py` is plain httpx; per-source helpers live in `*_utils.py`. Sources: anibis, lookmove, homegate, immoscout (all selectable in the UI; homegate/immoscout direct access is usually blocked and simply reported as FAIL — Apify planned). `mock*.py` and `example_static.py` are for dev/tests.
+1. **`scrapers/`** – each source subclasses `BaseScraper` (`base.py`) and yields `RawListing` (pydantic, `extra="forbid"`, raw string fields like `price_raw`). `collect_safe()` wraps collection with `safety.py` (rate limiter, page caps, stop-on-block). `http_fetcher.py` is plain httpx; per-source helpers live in `*_utils.py`. Sources: anibis, lookmove, homegate, immoscout (all selectable in the UI; `services/scraping_manager.py` runs anibis/lookmove natively via `jobs/daily_collect` and homegate/immoscout through `scripts/collect_apify_to_db.py --platform …`, since their direct access is blocked and must not be circumvented). `mock*.py` and `example_static.py` are for dev/tests.
 2. **`services/normalization.py`** – `RawListing` → `NormalizedListing` (price, surface, rooms, commune, canton detection).
 3. **`services/collection.py`** – `collect_and_normalize(scraper)` → `CollectionBatch`.
 4. **`services/persistence.py`** – `persist_collection_batch` upserts `source_listings`, finds a matching `Property` via `services/deduplication.py` (`decide_property_match`, RapidFuzz scoring), and updates `properties` (visibility/status via `statuses.py`: new/modified/inactive after `INACTIVE_AFTER_DAYS`, etc.).
 5. **`services/exports.py`, `quality.py`, `quality_summary.py`, `mandates.py`** – CSV views (MASTER/NOUVEAUX/MODIFIES/INACTIFS), data-quality reports, saved search mandates.
+   `duplicates.py` lists probable duplicate property pairs (same locality, `score_pair` ≥ 80 %) for the `/doublons` page; nothing is merged.
    Prospection: `email_generation.py` (drafts), `prospection.py` (statuses), `email_sending.py` (SMTP send of a *validated* draft on explicit click, `SMTP_*` settings). Optional OCR of listing photos for missing addresses lives in `normalization.py` (`extract_text_from_image`, `complete_address_with_ocr`, gated by `OCR_ENABLED`).
 6. **`api/routes.py` + `main.py`** – minimal FastAPI app; UI = Jinja2 + HTMX + Tailwind play CDN (`web/templates/base.html`, macros in `_components.html`, theme tokens as RGB channels in `web/static/style.css`; static URLs via `asset()` for cache-busting); `db.py` is async SQLAlchemy (asyncpg); `models.py` has tables `source_listings`, `properties`, `search_mandates`, `daily_runs`; migrations in `migrations/` (Alembic).
 

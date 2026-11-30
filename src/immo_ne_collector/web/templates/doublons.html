@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_components.html" import page_header, button, badge, empty_state, property_card, CARD, SELECT, HINT, TRANS, FOCUS with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Doublons probables – Immo Collector{% endblock %}
+{% block content %}
+<a href="/properties" class="inline-flex items-center gap-2 rounded-lg text-sm text-muted hover:text-fg {{ TRANS }} {{ FOCUS }}">{{ icon("arrow-left") }}Propriétés</a>
+
+{% call page_header("Doublons probables", "Paires de biens d'une même localité qui se ressemblent fortement. Comparez-les : rien n'est fusionné automatiquement.") %}
+  <form method="get" action="/doublons" class="flex items-center gap-2">
+    <label for="seuil" class="text-sm text-muted" data-tippy-content="{{ TIPS.dup_threshold }}">Score minimal</label>
+    <select id="seuil" name="seuil" class="{{ SELECT }} w-auto">
+      {% for t in thresholds %}<option value="{{ t }}" {{ "selected" if t == threshold }}>{{ t }} %</option>{% endfor %}
+    </select>
+    {{ button("Filtrer", size="sm", cls="dup-apply") }}
+  </form>
+{% endcall %}
+
+<p class="dup-total {{ HINT }}">
+  {% if total %}{{ total }} paire{{ "s" if total > 1 }} à {{ threshold }} % ou plus{% if total > pairs|length %} — les {{ pairs|length }} plus proches sont affichées{% endif %}.{% endif %}
+  Score : titre et adresse comparés mot à mot (RapidFuzz), plus prix, surface, pièces, localité et type. Il faut au moins 3 de ces informations des deux côtés.
+</p>
+
+<div class="space-y-6">
+{% for pair in pairs %}
+  <article class="dup-pair {{ CARD }} space-y-4 p-5">
+    <header class="flex flex-wrap items-center gap-2">
+      <span class="dup-score">{{ badge(pair.score ~ " % similaires", "warning" if pair.score >= 90 else "accent", TIPS.dup_score) }}</span>
+      {% for r in pair.reasons %}{{ badge(r, focusable=False) }}{% endfor %}
+    </header>
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {% for p in pair["items"] %}
+      <div class="flex min-w-0 flex-col gap-2">
+        {{ property_card(p) }}
+        <p class="flex items-start gap-1 text-xs text-muted">{{ icon("pin", 12) }}<span>{{ p.address_full or "Adresse non communiquée" }}</span></p>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+{% else %}
+  {{ empty_state("Aucune paire de biens à " ~ threshold ~ " % ou plus de similarité.", "check") }}
+{% endfor %}
+</div>
+{% endblock %}

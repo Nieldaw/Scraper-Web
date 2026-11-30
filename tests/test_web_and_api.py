@@ -234,7 +234,8 @@ async def test_price_status_visible_in_api_and_cards(client):
 
 
 @pytest.mark.db
-async def test_settings_defaults_ne_toutes_sources_5_pages(client):
+async def test_settings_defaults_ne_toutes_sources_5_pages(client, monkeypatch):
+    monkeypatch.setattr("immo_ne_collector.web.routes.apify_problem", lambda: None)
     page = (await client.get("/settings")).text
     assert 'value="NE" checked' in page
     for canton in ("GE", "VD", "JU", "FR", "VS"):

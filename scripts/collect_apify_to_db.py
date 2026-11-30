@@ -4,6 +4,11 @@ Exemples :
     python3 scripts/collect_apify_to_db.py --cantons NE --max-items 20
     python3 scripts/collect_apify_to_db.py --cantons NE,VD --max-items 10 --dry-run
     python3 scripts/collect_apify_to_db.py --cantons NE --from-json data/apify_ne.json  # sans API
+    python3 scripts/collect_apify_to_db.py --platform immoscout --cantons NE --record-run
+
+--platform choisit les URL de départ (Homegate ou ImmoScout24) et le nom de source enregistré
+(homegate_apify / immoscout_apify). --record-run inscrit l'exécution dans daily_runs (page
+« Collectes ») : c'est ainsi que le lance services/scraping_manager.py.
 
 La chaîne est celle des scrapers : normalisation, filtrage strict canton + vente, OCR facultatif
 (OCR_ENABLED), puis persist_collection_batch (déduplication permissive). Chaque appel à l'acteur
@@ -19,25 +24,29 @@ import argparse
 import asyncio
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from immo_ne_collector.config import get_settings
 from immo_ne_collector.db import AsyncSessionLocal
+from immo_ne_collector.models import DailyRun
 from immo_ne_collector.services.apify_import import (
-    DEFAULT_SOURCE,
     MAX_ITEMS_CAP,
     ApifyImportReport,
     apify_usage_from_run,
     import_apify_items,
     run_dataset_id,
 )
+from immo_ne_collector.services.run_diagnostics import overall_status
 from immo_ne_collector.services.source_config import (
     ROMANDY_CANTONS,
     get_sale_source_urls,
     normalize_canton,
 )
+
+PLATFORMS = ("homegate", "immoscout")
 
 
 def _parse_cantons(value: str) -> list[str]:
@@ -68,8 +77,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--actor", default=None, help="ID de l'acteur (défaut : APIFY_ACTOR_ID)")
     parser.add_argument(
-        "--source", default=DEFAULT_SOURCE, help=f"nom de source (défaut {DEFAULT_SOURCE})"
+        "--platform", choices=PLATFORMS, default="homegate",
+        help="site visé par l'acteur : homegate (défaut) ou immoscout",
+    )  # fmt: skip
+    parser.add_argument(
+        "--source", default=None, help="nom de source (défaut : <platform>_apify)"
     )
+    parser.add_argument(
+        "--record-run", action="store_true",
+        help="inscrit l'exécution dans daily_runs (visible dans la page Collectes)",
+    )  # fmt: skip
     parser.add_argument(
         "--from-json", type=Path, default=None,
         help="importe un export JSON de dataset Apify au lieu d'appeler l'API (un seul canton)",
@@ -83,6 +100,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error(f"--max-items doit être entre 1 et {MAX_ITEMS_CAP}")
     if args.from_json and len(args.cantons) != 1:
         parser.error("--from-json : indiquez un seul canton (--cantons NE)")
+    args.source = args.source or f"{args.platform}_apify"
     return args
 
 
@@ -113,8 +131,8 @@ def _load_json_items(path: Path) -> list[dict]:
     return [item for item in data if isinstance(item, dict)]
 
 
-def _call_actor(client, actor_id: str, canton: str, max_items: int):
-    urls = [cfg.url for cfg in get_sale_source_urls(source="homegate", canton=canton)]
+def _call_actor(client, actor_id: str, canton: str, max_items: int, platform: str = "homegate"):
+    urls = [cfg.url for cfg in get_sale_source_urls(source=platform, canton=canton)]
     run_input = {
         "startUrls": [{"url": url} for url in urls],
         "maxItems": max_items,
@@ -122,6 +140,78 @@ def _call_actor(client, actor_id: str, canton: str, max_items: int):
     }
     print(f"[{canton}] lancement de l'acteur {actor_id} ({len(urls)} URL, {max_items} max)…")
     return client.actor(actor_id).call(run_input=run_input)
+
+
+def _detail(
+    platform: str, canton: str, _max_items: int, report: ApifyImportReport | None, error: str | None
+) -> dict:
+    """Détail par canton au format de la page Collectes (cf. build_source_detail)."""
+    issues = [{"level": "error", "message": e, "hint": None} for e in [error] if e]
+    if report is not None:
+        issues += [{"level": "error", "message": e, "hint": None} for e in report.errors]
+    p = report.persistence if report is not None else None
+    notes = ["Collecte via Apify (service payant, coût dans la page « Coûts Apify »)."]
+    if report is not None:
+        notes.append(
+            f"reçues={report.received} hors_canton={report.excluded_canton} "
+            f"non_vente={report.excluded_not_sale} sans_url={report.without_url}"
+        )
+    return {
+        "canton": canton,
+        "source": platform,
+        "status": "FAIL" if issues else "PASS",
+        "pages_requested": 0,
+        "pages_fetched": 0,
+        "pages_from_cache": 0,
+        "detected": report.received if report else 0,
+        "kept": report.kept if report else 0,
+        "collected": report.kept if report else 0,
+        "created": p.created_count if p else 0,
+        "updated": p.updated_count if p else 0,
+        "unchanged": p.unchanged_count if p else 0,
+        "issues": issues[:20],
+        "notes": notes,
+    }
+
+
+async def _start_run() -> DailyRun:
+    async with AsyncSessionLocal() as session:
+        run = DailyRun(status="RUNNING", stats={})
+        session.add(run)
+        await session.commit()
+        return run
+
+
+async def _finish_run(run: DailyRun, args: argparse.Namespace, details: list[dict]) -> None:
+    failures = sum(1 for d in details if d["status"] == "FAIL")
+    status = overall_status(
+        fatal=bool(details) and failures == len(details),
+        failures=failures,
+        warnings=0,
+        export_errors=0,
+    )
+    async with AsyncSessionLocal() as session:
+        row = await session.get(DailyRun, run.id)
+        if row is None:
+            return
+        row.status = status
+        row.finished_at = datetime.now(UTC)
+        row.stats = {
+            "cantons": args.cantons,
+            "sources": [args.platform],
+            "via": "apify",
+            "detected": sum(d["detected"] for d in details),
+            "collected": sum(d["collected"] for d in details),
+            "created": sum(d["created"] for d in details),
+            "updated": sum(d["updated"] for d in details),
+            "unchanged": sum(d["unchanged"] for d in details),
+            "source_warnings": 0,
+            "source_failures": failures,
+            "details": details,
+            "options": {"max_items": args.max_items, "dry_run": args.dry_run},
+            "errors": [i["message"] for d in details for i in d["issues"]][:50],
+        }
+        await session.commit()
 
 
 async def _record_usage(run, actor_id: str) -> None:
@@ -134,7 +224,6 @@ async def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     args = _parse_args(argv)
     settings = get_settings()
-    failures = 0
 
     if args.from_json:
         items = _load_json_items(args.from_json)
@@ -145,33 +234,45 @@ async def main(argv: list[str] | None = None) -> int:
         _print_report(report, args.dry_run)
         return 1 if report.errors else 0
 
+    run_row = await _start_run() if args.record_run else None
+    details: list[dict] = []
+
+    def fail(canton: str, message: str, report: ApifyImportReport | None = None) -> None:
+        print(f"[{canton}] {message}", file=sys.stderr)
+        details.append(_detail(args.platform, canton, args.max_items, report, message))
+
+    problem = None
     if not settings.apify_token:
-        print("APIFY_TOKEN manquant (environnement ou .env).", file=sys.stderr)
-        return 2
-    try:
-        from apify_client import ApifyClient
-    except ImportError:
-        print("apify-client absent : pip install -e '.[apify]'", file=sys.stderr)
+        problem = "APIFY_TOKEN manquant (environnement ou .env)."
+    else:
+        try:
+            from apify_client import ApifyClient
+        except ImportError:
+            problem = "apify-client absent : pip install -e '.[apify]'"
+    if problem:
+        for canton in args.cantons:
+            fail(canton, problem)
+        if run_row is not None:
+            await _finish_run(run_row, args, details)
         return 2
 
     client = ApifyClient(settings.apify_token)
     actor_id = args.actor or settings.apify_actor_id
     for canton in args.cantons:
         try:
-            run = await asyncio.to_thread(_call_actor, client, actor_id, canton, args.max_items)
+            run = await asyncio.to_thread(
+                _call_actor, client, actor_id, canton, args.max_items, args.platform
+            )
         except Exception as exc:
-            print(f"[{canton}] échec de l'appel Apify : {exc}", file=sys.stderr)
-            failures += 1
+            fail(canton, f"échec de l'appel Apify : {exc}")
             continue
         if run is None:
-            print(f"[{canton}] l'acteur n'a renvoyé aucun run.", file=sys.stderr)
-            failures += 1
+            fail(canton, "l'acteur n'a renvoyé aucun run.")
             continue
         await _record_usage(run, actor_id)  # même en --dry-run : l'appel a été facturé
         dataset_id = run_dataset_id(run)
         if not dataset_id:
-            print(f"[{canton}] pas de dataset dans le run.", file=sys.stderr)
-            failures += 1
+            fail(canton, "pas de dataset dans le run.")
             continue
         items = await asyncio.to_thread(
             lambda ds=dataset_id: list(client.dataset(ds).iterate_items(limit=args.max_items))
@@ -181,8 +282,11 @@ async def main(argv: list[str] | None = None) -> int:
             max_items=args.max_items, dry_run=args.dry_run,
         )  # fmt: skip
         _print_report(report, args.dry_run)
-        failures += bool(report.errors)
-    return 1 if failures else 0
+        details.append(_detail(args.platform, canton, args.max_items, report, None))
+
+    if run_row is not None:
+        await _finish_run(run_row, args, details)
+    return 1 if any(d["status"] == "FAIL" for d in details) else 0
 
 
 if __name__ == "__main__":

@@ -8,7 +8,17 @@ from typing import Annotated
 from urllib.parse import parse_qsl, urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, update
@@ -19,9 +29,9 @@ from immo_ne_collector.api.routes import mandate_create_to_criteria, property_to
 from immo_ne_collector.db import get_session
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
+from immo_ne_collector.services import email_generation, email_sending
 from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
-from immo_ne_collector.services import email_generation, email_sending
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
 from immo_ne_collector.services.collection_jobs import (
     DISABLED_SOURCES,
@@ -31,10 +41,16 @@ from immo_ne_collector.services.collection_jobs import (
     MAX_PAGES_UI,
     SOURCE_NOTES,
     CollectionBusyError,
-    launch_collection,
-    running_collection,
     validate_request,
 )
+from immo_ne_collector.services.duplicates import (
+    DEFAULT_THRESHOLD,
+    MAX_PAIRS,
+    REASON_LABELS,
+    THRESHOLDS,
+    find_duplicate_pairs,
+)
+from immo_ne_collector.services.exports import EXPORT_HEADERS, property_to_export_row
 from immo_ne_collector.services.filter_options import (
     PRICE_STEPS,
     ROOM_STEPS,
@@ -46,7 +62,6 @@ from immo_ne_collector.services.html_import import (
     HtmlImportError,
     import_html_page,
 )
-from immo_ne_collector.services.exports import EXPORT_HEADERS, property_to_export_row
 from immo_ne_collector.services.images import extract_image_urls
 from immo_ne_collector.services.mandates import (
     apply_search_mandate,
@@ -76,6 +91,12 @@ from immo_ne_collector.services.property_queries import (
 )
 from immo_ne_collector.services.property_refresh import MAX_REFRESH, refresh_properties
 from immo_ne_collector.services.run_diagnostics import top_level_runs
+from immo_ne_collector.services.scraping_manager import (
+    APIFY_SOURCES,
+    apify_problem,
+    collection_in_progress,
+    launch_collection,
+)
 from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 BASE_DIR = Path(__file__).parent
@@ -624,13 +645,14 @@ async def runs_page(request: Request, session: SessionDep, launched: int = 0):
         "runs.html",
         "runs",
         rows=rows,
-        is_running=await running_collection(session) is not None,
+        is_running=await collection_in_progress(session),
         launched=bool(launched),
         source_labels=ENABLED_SOURCES,
     )
 
 
 def _settings_context(*, values: dict | None = None, error: str | None = None) -> dict:
+    problem = apify_problem()
     return {
         "enabled_sources": ENABLED_SOURCES,
         "disabled_sources": DISABLED_SOURCES,
@@ -641,9 +663,12 @@ def _settings_context(*, values: dict | None = None, error: str | None = None) -
             "details": MAX_DETAILS_UI,
         },
         "source_notes": SOURCE_NOTES,
+        "apify_problem": problem,
+        "apify_sources": APIFY_SOURCES,
         "values": values
         or {
-            "sources": list(ENABLED_SOURCES),  # toutes les sources cochées par défaut
+            # Toutes les sources cochées par défaut ; celles d'Apify seulement s'il est prêt.
+            "sources": [s for s in ENABLED_SOURCES if not (problem and s in APIFY_SOURCES)],
             "cantons": ["NE"],
             "max_pages": str(MAX_PAGES_UI),
             "max_listings": "",
@@ -663,7 +688,7 @@ async def settings_page(request: Request, session: SessionDep):
         request,
         "settings.html",
         "settings",
-        running=await running_collection(session) is not None,
+        running=await collection_in_progress(session),
         **_settings_context(),
     )
 
@@ -695,7 +720,7 @@ async def settings_launch(request: Request, session: SessionDep):
         "settings.html",
         "settings",
         status_code=422,
-        running=await running_collection(session) is not None,
+        running=await collection_in_progress(session),
         **_settings_context(values=values, error=error),
     )
 
@@ -723,7 +748,7 @@ async def settings_import(
         "settings.html",
         "settings",
         status_code=status_code,
-        running=await running_collection(session) is not None,
+        running=await collection_in_progress(session),
         **context,
     )
 
@@ -801,6 +826,33 @@ async def prospection_send(
     if draft is None:
         raise HTTPException(status_code=404, detail="Brouillon introuvable")
     return RedirectResponse(f"/prospection?status={target}&notice=sent", status_code=303)
+
+
+@router.get("/doublons", response_class=HTMLResponse)
+async def duplicates_page(
+    request: Request,
+    session: SessionDep,
+    seuil: Annotated[int, Query(ge=0, le=100)] = DEFAULT_THRESHOLD,
+):
+    threshold = seuil if seuil in THRESHOLDS else DEFAULT_THRESHOLD
+    pairs, total = await find_duplicate_pairs(session, threshold=threshold)
+    return _render(
+        request,
+        "doublons.html",
+        "properties",
+        pairs=[
+            {
+                "score": pair.score,
+                "reasons": [REASON_LABELS.get(r, r) for r in pair.reasons],
+                "items": [property_to_out(pair.first), property_to_out(pair.second)],
+            }
+            for pair in pairs
+        ],
+        total=total,
+        threshold=threshold,
+        thresholds=THRESHOLDS,
+        max_pairs=MAX_PAIRS,
+    )
 
 
 @router.get("/costs", response_class=HTMLResponse)

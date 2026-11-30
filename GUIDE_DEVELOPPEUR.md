@@ -48,7 +48,8 @@ services/property_refresh.py « Rafraîchir » : relecture des fiches Anibis de 
 | Schéma de données | `models.py` (`source_listings`, `properties`, `search_mandates`, `daily_runs`, `email_drafts`…), migrations dans `migrations/versions/` |
 | URLs des sources, filtres canton | `services/source_config.py`, `services/anibis_filters.py` |
 | Orchestration d'une collecte | `scripts/collect_sale_by_canton.py` (`_run_canton`, `_generate_exports_by_canton`) |
-| Collecte lancée depuis l'interface | `services/collection_jobs.py` |
+| Collecte lancée depuis l'interface | `services/scraping_manager.py` (natif ou Apify selon la source), formulaire et suivi dans `services/collection_jobs.py` |
+| Doublons probables (page `/doublons`) | `services/duplicates.py` (paires d'une même localité, `deduplication.score_pair`) |
 | Collecte quotidienne | `jobs/daily_collect.py` (`make collect-once`) — réutilise le script ci-dessus |
 | Réglages | `config.py` (variables d'environnement / `.env`) |
 
@@ -279,8 +280,9 @@ python3 scripts/collect_apify_to_db.py --cantons NE,VD --max-items 5 --dry-run
 python3 scripts/collect_apify_to_db.py --cantons NE --from-json data/apify_ne.json   # sans API
 ```
 
-- Les URL de départ sont celles de Homegate dans `source_config.py` (`get_sale_source_urls`), par canton.
-- `--max-items` : 1 à 100 par canton (`MAX_ITEMS_CAP`). Source enregistrée : `homegate_apify` (`--source`).
+- Les URL de départ sont celles du site choisi par `--platform` (`homegate` par défaut, ou `immoscout`) dans
+  `source_config.py` (`get_sale_source_urls`), par canton.
+- `--max-items` : 1 à 100 par canton (`MAX_ITEMS_CAP`). Source enregistrée : `<platform>_apify` (`--source`).
 - Chaque run est enregistré dans `apify_usage` (page **Coûts**), même en `--dry-run` (l'appel est facturé).
 - Correspondance des champs : `apify_item_to_raw_listing` essaie plusieurs clés (`price`/`sellingPrice`,
   `zip`/`postalCode`, `address` texte ou objet…). L'item brut est conservé dans `raw_data.apify_item`. Si un
@@ -288,6 +290,26 @@ python3 scripts/collect_apify_to_db.py --cantons NE --from-json data/apify_ne.js
   `tests/test_apify_import.py`.
 - Offre : `offerType`/`offer`/`transactionType`, sinon déduite de l'URL (`/acheter/`, `/kaufen/`…). Une offre
   inconnue est rejetée (filtre strict), un prix mensuel (`priceUnit`) aussi.
+
+### Depuis l'interface : le gestionnaire de collecte
+
+`services/scraping_manager.py` reçoit la demande validée du formulaire *Configuration* et la découpe en
+étapes, exécutées **l'une après l'autre** dans des sous-processus (même journal `data/logs/collect_*.log`) :
+
+| Sources cochées | Étape |
+|---|---|
+| `anibis`, `lookmove` (`NATIVE_SOURCES`) | `python -m immo_ne_collector.jobs.daily_collect --sources anibis,lookmove …` |
+| `homegate`, `immoscout` (`APIFY_SOURCES`) | `scripts/collect_apify_to_db.py --platform <site> --cantons … --max-items N --record-run`, une étape par site |
+
+- `--max-items` = « Annonces max », 20 si vide (`APIFY_DEFAULT_ITEMS`), plafonné à 100.
+- `--record-run` inscrit l'étape dans `daily_runs` (stats au format de `build_source_detail`) : elle apparaît
+  dans *Collectes* comme une collecte native.
+- `apify_problem()` vérifie `APIFY_TOKEN` et la présence d'`apify-client`. S'il manque quelque chose, les
+  sources Apify sont décochées par défaut et le formulaire refuse de les lancer (message affiché).
+- Homegate/ImmoScout24 ne passent **jamais** par `daily_collect` depuis l'interface : leur accès direct est
+  bloqué par une protection anti-bot qu'on ne contourne pas.
+- `--platform immoscout` envoie à l'acteur les URL ImmoScout24 de `source_config.py` ; vérifiez que l'acteur
+  choisi (`APIFY_ACTOR_ID`) accepte ce site avant de vous y fier.
 
 ---
 
@@ -574,7 +596,7 @@ Diagnostic côté utilisateur : `docker compose -f docker-compose.app.yml logs a
 - Les `*.bak` sont des restes, de même que `scriptstest_apify.py` (racine) et `scripts/test_apify.py` (essais
   manuels de l'API Apify, remplacés par `scripts/collect_apify_to_db.py`).
 - La logique de collecte vit dans `scripts/collect_sale_by_canton.py`, pas dans le package : `jobs/daily_collect.py`
-  la charge depuis là, et `services/collection_jobs.py` lance `daily_collect` dans un sous-processus.
+  la charge depuis là, et `services/scraping_manager.py` lance `daily_collect` dans un sous-processus.
 - Sorties : `data/exports/` (global) et `data/exports/by_canton/<CANTON>/`, HTML en cache dans
   `data/cache/html/`, journaux dans `data/logs/`.
 - Aucune authentification dans l'interface : l'application écoute sur `127.0.0.1` uniquement

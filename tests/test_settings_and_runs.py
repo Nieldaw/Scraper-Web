@@ -139,13 +139,14 @@ def test_build_source_detail_and_status():
 
 
 @pytest.mark.db
-async def test_settings_form_renders(client):
+async def test_settings_form_renders(client, monkeypatch):
+    monkeypatch.setattr("immo_ne_collector.web.routes.apify_problem", lambda: None)
     r = await client.get("/settings")
     assert r.status_code == 200
     expected_texts = ("Anibis", "Lookmove", "Homegate", "ImmoScout24", "Lancer la collecte")
     for expected in (*expected_texts, 'value="NE"'):
         assert expected in r.text
-    # Homegate / ImmoScout24 activables (plus de case grisée) ; Apify prévu plus tard.
+    # Homegate / ImmoScout24 activables (via Apify) et cochés quand Apify est prêt.
     assert 'name="sources" value="homegate" checked' in r.text
     assert 'name="sources" value="immoscout" checked' in r.text
     assert "disabled>" not in r.text.split('action="/settings"')[1].split("</form>")[0]
