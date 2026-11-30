@@ -86,7 +86,7 @@ h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-bottom: .75rem; } h3 { 
 .more { flex: 1 1 100%; }
 .more summary { cursor: pointer; color: var(--muted); width: fit-content; }
 .more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin-top: .75rem; }
-input[type=text], input[type=number], input:not([type]), select, .form input {
+input[type=text], input[type=number], input[type=email], input:not([type]), select, .form input {
   background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: .55rem .7rem; font: inherit; min-width: 0;
 }
 input:focus, select:focus { border-color: var(--accent); outline: none; }
@@ -327,5 +327,8 @@ body .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-colo
 .draft-head h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
 .draft-text { white-space: pre-wrap; word-break: break-word; font: inherit; line-height: 1.55; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: .9rem 1rem; margin: .8rem 0; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.draft-send { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.draft-send input[type=email] { flex: 1 1 16rem; min-width: 0; }
+.draft-send p { flex-basis: 100%; margin: 0; }
 .status-draft-validated { background: #243a1a; color: var(--accent); }
 .status-draft-sent { background: var(--accent); color: var(--accent-ink); }

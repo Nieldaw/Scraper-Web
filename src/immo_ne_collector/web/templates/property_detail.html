@@ -34,6 +34,9 @@
       <form method="post" action="/properties/{{ item.id }}/processed" class="inline-form">
         <input type="hidden" name="processed" value="{{ 0 if item.is_processed else 1 }}">
         <button type="submit" class="btn-small">{{ "Marquer comme non traité" if item.is_processed else "Marquer comme traité" }}</button>
+      </form>
+      <form method="post" action="/properties/{{ item.id }}/email" class="inline-form">
+        <button type="submit" class="btn-small">Générer un email</button>
       </form></dd>
     <dt>SITN</dt><dd><span data-tip="{{ TIPS.sitn }}" tabindex="0">{{ sitn_label }}</span>{% if sitn_url %} — <a href="{{ sitn_url }}" rel="noopener noreferrer">lien</a>{% endif %}</dd>
   </dl>

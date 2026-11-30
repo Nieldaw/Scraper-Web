@@ -18,6 +18,26 @@ class Settings(BaseSettings):
     # Clé de l'API Anthropic (génération des brouillons d'e-mails) ; lue aussi depuis l'environnement.
     anthropic_api_key: str | None = None
 
+    # Envoi des e-mails validés depuis /prospection (bouton « Envoyer »). Sans SMTP_HOST ni
+    # SMTP_FROM, le bouton est désactivé et seul « Marquer comme envoyé » reste disponible.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None  # adresse d'expédition, ex. « Claire Martin <claire@agence.ch> »
+    smtp_starttls: bool = True  # port 587 ; mettre false et SMTP_SSL=true pour le port 465
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: float = 20.0
+
+    # Collecte via l'API Apify (scripts/collect_apify_to_db.py).
+    apify_token: str | None = None
+    apify_actor_id: str = "ninhothedev/swiss-real-estate-scraper"
+
+    # OCR des photos pour retrouver une adresse manquante (pytesseract + binaire tesseract).
+    ocr_enabled: bool = False
+    ocr_lang: str = "fra"
+    ocr_max_images: int = 3
+
 
 @lru_cache
 def get_settings() -> Settings:

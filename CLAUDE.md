@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with this repository.
+
+## Project
+
+Immo NE Collector: collects public real-estate sale listings (originally Neuchâtel only, now configured for all Romandie cantons GE/VD/NE/JU/FR/VS), normalizes them, deduplicates permissively, stores them in PostgreSQL, and exports CSV/API views for a prospector. Docs and README are in French; `docs/` holds the spec (`02_architecture_technique.md`, `05_data_contract.md`, `10_sources_status.md` are the most useful).
+
+## Commands
+
+```bash
+pip install -e '.[dev]'          # Python 3.11–3.13
+docker compose up -d db          # PostgreSQL 16 (make db-up); schema bootstrapped from scripts/init_db.sql
+make run                         # uvicorn immo_ne_collector.main:app --reload
+make test                        # pytest -q
+make lint                        # ruff check src tests (line-length 100)
+make format                      # ruff format + ruff check --fix
+pytest tests/test_deduplication.py::test_name -q   # single test
+pytest -m "not db" -q            # skip tests needing PostgreSQL
+```
+
+Tests marked `@pytest.mark.db` run on a dedicated database (`<DATABASE_URL db>_test`, e.g. `immo_ne_test`, or `TEST_DATABASE_URL`): `tests/conftest.py` redirects `DATABASE_URL` before importing the app, creates that DB and recreates its schema each session, and TRUNCATEs the tables before/after each test — it refuses to run unless the DB name ends with `_test`. The development DB is never touched. pytest runs with `asyncio_mode = "auto"`.
+
+Collection and export are driven by CLI scripts in `scripts/` (not Typer entry points), run as `python3 scripts/<name>.py`:
+- `collect_sale_by_canton.py --list-config --sources anibis,lookmove,...` – main per-canton collector
+- `collect_anibis_sale_ne.py [--max-listings N] [--skip-fetch --cache-path data/cache/html/X.html]`
+- `parse_cached_{anibis,lookmove,homegate,immoscout}_to_db.py` – parse cached HTML into the DB offline
+- `audit_sale_collection.py --all-romandie --sources anibis,lookmove --max-pages 3 --use-cache` – PASS/WARNING/FAIL audit
+- `export_csv.py`, `summarize_quality_report.py`, `run_mandate.py`
+- `collect_apify_to_db.py --cantons NE --max-items 20 [--from-json F] [--dry-run]` – Apify actor → same normalize/filter/persist chain (`services/apify_import.py`), cost logged in `apify_usage`
+- `generate_emails.py` – Anthropic-generated drafts in `email_drafts`
+
+Outputs go to `data/exports/` (global) and `data/exports/by_canton/<CANTON>/` (master, nouveaux, modifies, inactifs, ventes, locations, deduplication_report, quality_report). HTML is cached in `data/cache/html/`.
+
+## Architecture
+
+Pipeline (all under `src/immo_ne_collector/`):
+
+1. **`scrapers/`** – each source subclasses `BaseScraper` (`base.py`) and yields `RawListing` (pydantic, `extra="forbid"`, raw string fields like `price_raw`). `collect_safe()` wraps collection with `safety.py` (rate limiter, page caps, stop-on-block). `http_fetcher.py` is plain httpx; per-source helpers live in `*_utils.py`. Sources: anibis, lookmove (active), homegate, immoscout (disabled by default). `mock*.py` and `example_static.py` are for dev/tests.
+2. **`services/normalization.py`** – `RawListing` → `NormalizedListing` (price, surface, rooms, commune, canton detection).
+3. **`services/collection.py`** – `collect_and_normalize(scraper)` → `CollectionBatch`.
+4. **`services/persistence.py`** – `persist_collection_batch` upserts `source_listings`, finds a matching `Property` via `services/deduplication.py` (`decide_property_match`, RapidFuzz scoring), and updates `properties` (visibility/status via `statuses.py`: new/modified/inactive after `INACTIVE_AFTER_DAYS`, etc.).
+5. **`services/exports.py`, `quality.py`, `quality_summary.py`, `mandates.py`** – CSV views (MASTER/NOUVEAUX/MODIFIES/INACTIFS), data-quality reports, saved search mandates.
+   Prospection: `email_generation.py` (drafts), `prospection.py` (statuses), `email_sending.py` (SMTP send of a *validated* draft on explicit click, `SMTP_*` settings). Optional OCR of listing photos for missing addresses lives in `normalization.py` (`extract_text_from_image`, `complete_address_with_ocr`, gated by `OCR_ENABLED`).
+6. **`api/routes.py` + `main.py`** – minimal FastAPI app; `db.py` is async SQLAlchemy (asyncpg); `models.py` has tables `source_listings`, `properties`, `search_mandates`, `daily_runs`; migrations in `migrations/` (Alembic).
+
+Source URLs and per-canton config live in `services/source_config.py`; `services/anibis_filters.py` enforces strict canton filtering.
+
+`jobs/daily_collect.py` (`make collect-once`) is a thin orchestrator: it loads `scripts/collect_sale_by_canton.py` via importlib, reuses its `_run_canton`/`_generate_exports_by_canton` (same CLI options; defaults to all Romandie, `--max-pages 3`, `--use-cache`) and records a summary row in `daily_runs`. Collection logic lives in that script, not in the package.
+
+## Rules that matter
+
+- **Dedup is permissive**: when in doubt, keep a duplicate rather than merge two distinct properties.
+- **SITN module** (`services/sitn.py`) must never be called unless the address is complete (street + number + commune). Otherwise set `needs_completion=true`, `completion_reason='Adresse manquante'`, `sitn_eligible=false`, `sitn_status='NOT_ELIGIBLE_MISSING_ADDRESS'`.
+ Pagination is capped (`max-pages <= 10`), no mass scraping, strict canton filtering (an out-of-canton row in `by_canton` exports is an audit FAIL).
+- Out of scope for v1: personal-situation detection (death/divorce/financial), aggressive contact enrichment, private/protected databases.
+
+## Repo quirks
+
+- `Dockerfile` does `COPY requirements.txt` but no `requirements.txt` exists (deps are in `pyproject.toml`), so the `scraper` compose service won't build as-is. `*.bak` copies of Dockerfile/compose are leftovers. The compose `scraper` service also sets a non-matching `DATABASE_URL` scheme (`postgresql://`, app expects `postgresql+asyncpg://`).
+- `node_modules/` and `screenshots/` are empty dirs created for the container setup.

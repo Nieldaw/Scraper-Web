@@ -25,6 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Collecte via l'API Apify : pip install -e '.[apify]'
+apify = ["apify-client>=1.8"]
+# OCR des photos (adresse manquante) : pip install -e '.[ocr]' + binaire tesseract (apt install tesseract-ocr tesseract-ocr-fra)
+ocr = ["pytesseract>=0.3.10", "Pillow>=10.0"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",

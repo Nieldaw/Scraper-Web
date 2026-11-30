@@ -107,7 +107,7 @@ async def test_detail_page_toggle_processed_and_timeline():
         pid = (await session.execute(select(Property.id))).scalar_one()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
         page = (await client.get(f"/properties/{pid}")).text
-        assert "Marquer comme traité" in page and "600000" in page and "590000" in page
+        assert "Marquer comme traité" in page and "Générer un email" in page and "600000" in page and "590000" in page
         resp = await client.post(f"/properties/{pid}/processed", data={"processed": "1"})
         assert resp.status_code == 303
         assert "✓ traité" in (await client.get(f"/properties/{pid}")).text

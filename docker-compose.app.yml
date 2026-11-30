@@ -33,6 +33,18 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://immo:immo@db:5432/immo_ne
       ENVIRONMENT: docker
+      # Génération des brouillons d'e-mails : valeurs lues dans le fichier .env à côté de ce fichier.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      EMAIL_SENDER_NAME: ${EMAIL_SENDER_NAME:-}
+      EMAIL_SENDER_AGENCY: ${EMAIL_SENDER_AGENCY:-}
+      # Envoi des brouillons validés (bouton « Envoyer » de /prospection) : facultatif.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
     ports:
       # Accessible depuis ce PC uniquement (127.0.0.1), pas depuis le réseau local.
       - "127.0.0.1:8000:8000"

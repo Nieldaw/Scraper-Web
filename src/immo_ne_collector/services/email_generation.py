@@ -4,8 +4,9 @@ Deux « skills » (prompts système) s'enchaînent :
   1. rédaction : un e-mail de contact professionnel pour le bien ;
   2. humanisation : le texte est réécrit pour sonner naturel.
 
-Les brouillons sont enregistrés dans ``email_drafts`` au statut « draft » : rien n'est envoyé,
-l'utilisateur relit, envoie lui-même, puis marque le brouillon comme envoyé.
+Les brouillons sont enregistrés dans ``email_drafts`` au statut « draft » : rien n'est envoyé
+ici. L'utilisateur relit, valide, puis envoie (bouton « Envoyer » → ``email_sending``) ou marque
+le brouillon comme envoyé.
 
 Données transmises à l'API : uniquement celles de l'annonce publique (titre, type, lieu, prix,
 pièces, surface, description). Jamais le nom d'un propriétaire (``sitn_owner_name``) ni aucune
@@ -14,15 +15,21 @@ donnée du registre foncier.
 
 from __future__ import annotations
 
+import logging
+import os
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from immo_ne_collector.config import get_settings
 from immo_ne_collector.models import EmailDraft, Property, PropertyStatus
 from immo_ne_collector.services.property_history import extract_agency_name
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_DESCRIPTION_CHARS = 2000
@@ -183,3 +190,47 @@ async def save_draft(session: AsyncSession, prop: Property, text: str) -> EmailD
     session.add(draft)
     await session.commit()
     return draft
+
+
+def get_api_key() -> str | None:
+    """Clé API depuis ``ANTHROPIC_API_KEY`` (environnement ou ``.env``)."""
+    return os.environ.get("ANTHROPIC_API_KEY") or get_settings().anthropic_api_key
+
+
+async def generate_draft_for_property(property_id: UUID) -> bool:
+    """Génère et enregistre un brouillon pour CE bien (tâche de fond de la fiche du bien).
+
+    Ouvre sa propre session (celle de la requête web est déjà fermée) ; n'élève jamais
+    d'exception : les échecs sont journalisés. Retourne ``True`` si un brouillon a été créé.
+    """
+    from immo_ne_collector.db import AsyncSessionLocal
+
+    key = get_api_key()
+    if not key:
+        logger.warning("Génération d'e-mail ignorée : ANTHROPIC_API_KEY absente.")
+        return False
+    try:
+        import anthropic
+
+        generator = EmailGenerator(
+            client=anthropic.AsyncAnthropic(api_key=key),
+            model=os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL),
+            sender_name=os.environ.get("EMAIL_SENDER_NAME") or None,
+            sender_agency=os.environ.get("EMAIL_SENDER_AGENCY") or None,
+        )
+        async with AsyncSessionLocal() as session:
+            prop = (
+                await session.execute(
+                    select(Property)
+                    .options(selectinload(Property.listings))
+                    .where(Property.id == property_id)
+                )
+            ).scalar_one_or_none()
+            if prop is None:
+                logger.warning("Génération d'e-mail : bien %s introuvable.", property_id)
+                return False
+            await save_draft(session, prop, await generator.generate(prop))
+        return True
+    except Exception:  # tâche de fond : ne jamais laisser remonter
+        logger.exception("Génération d'e-mail échouée pour le bien %s", property_id)
+        return False

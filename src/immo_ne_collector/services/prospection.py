@@ -1,6 +1,7 @@
 """Brouillons d'e-mails de prospection : lecture et changement de statut.
 
-Aucun envoi n'est fait ici : l'utilisateur envoie lui-même et marque le brouillon comme envoyé.
+Aucun envoi n'est fait ici : l'envoi SMTP d'un brouillon validé est dans ``email_sending`` ;
+« Marquer comme envoyé » reste possible pour un e-mail parti depuis une autre messagerie.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from immo_ne_collector.models import EmailDraft, EmailDraftStatus
+from immo_ne_collector.models import EmailDraft, EmailDraftStatus, Property
 
 STATUS_LABELS = {
     EmailDraftStatus.DRAFT.value: "Brouillon",
@@ -31,7 +32,7 @@ ALLOWED_TRANSITIONS = {
 async def list_drafts(session: AsyncSession, status: str = "all") -> list[EmailDraft]:
     query = (
         select(EmailDraft)
-        .options(selectinload(EmailDraft.property))
+        .options(selectinload(EmailDraft.property).selectinload(Property.listings))
         .order_by(EmailDraft.created_at.desc(), EmailDraft.id)
     )
     if status in STATUS_LABELS:

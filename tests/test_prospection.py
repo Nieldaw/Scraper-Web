@@ -158,3 +158,61 @@ async def test_cycle_complet_en_base():
         await session.delete(prop)
         await session.commit()
         assert await prospection.list_drafts(session) == []
+
+
+# --- Bouton « Générer un email » sur la fiche d'un bien -----------------------------------
+
+
+@pytest.fixture
+def email_route(monkeypatch):
+    from immo_ne_collector.services import email_generation
+    from immo_ne_collector.web import routes
+
+    pid = uuid.uuid4()
+    started: list[uuid.UUID] = []
+
+    async def fake_get_property(_s, property_id):
+        return object() if property_id == pid else None
+
+    async def fake_generate(property_id):
+        started.append(property_id)
+        return True
+
+    async def fake_session():
+        yield None
+
+    monkeypatch.setattr(routes, "get_property", fake_get_property)
+    monkeypatch.setattr(email_generation, "generate_draft_for_property", fake_generate)
+    app.dependency_overrides[routes.get_session] = fake_session
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
+    yield http, pid, started, monkeypatch, email_generation
+    app.dependency_overrides.clear()
+
+
+async def test_generer_email_lance_la_tache_et_redirige(email_route):
+    http, pid, started, monkeypatch, eg = email_route
+    monkeypatch.setattr(eg, "get_api_key", lambda: "sk-test")
+    resp = await http.post(f"/properties/{pid}/email")
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/prospection?notice=generating"
+    assert started == [pid]
+
+
+async def test_generer_email_sans_cle_api_ne_lance_rien(email_route):
+    http, pid, started, monkeypatch, eg = email_route
+    monkeypatch.setattr(eg, "get_api_key", lambda: None)
+    resp = await http.post(f"/properties/{pid}/email")
+    assert resp.headers["location"] == "/prospection?notice=no_key"
+    assert started == []
+
+
+async def test_generer_email_bien_inconnu(email_route):
+    http, _, started, *_ = email_route
+    assert (await http.post(f"/properties/{uuid.uuid4()}/email")).status_code == 404
+    assert started == []
+
+
+async def test_page_prospection_affiche_les_avis(client):
+    http, _ = client
+    assert "Génération en cours" in (await http.get("/prospection?notice=generating")).text
+    assert "clé API" in (await http.get("/prospection?notice=no_key")).text

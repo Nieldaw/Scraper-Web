@@ -52,7 +52,7 @@ def test_package_contents_and_line_endings(tmp_path):
             "src/immo_ne_collector/main.py",
             "src/immo_ne_collector/web/static/tour.js",
             "src/immo_ne_collector/web/templates/base.html",
-            "GUIDE_UTILISATION.md",
+            "GUIDE_UTILISATEUR.md",
         ):
             assert f"immo-collector/{needed}" in names, needed
         assert not [n for n in names if "__pycache__" in n or "egg-info" in n or "seed_demo" in n]

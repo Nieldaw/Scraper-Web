@@ -24,7 +24,7 @@ FILES = [
     "start.sh",
     "stop.sh",
     "LISEZMOI.txt",
-    "GUIDE_UTILISATION.md",
+    "GUIDE_UTILISATEUR.md",
 ]
 DIRS = ["src", "scripts", "migrations"]
 EXCLUDE_NAMES = {"__pycache__", "seed_demo.py", "build_package.py"}

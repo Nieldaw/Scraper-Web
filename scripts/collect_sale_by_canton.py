@@ -31,7 +31,10 @@ from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper, Lookm
 from immo_ne_collector.scrapers.safety import SafetyConfig
 from immo_ne_collector.services.anibis_enrichment import DEFAULT_MAX_DETAILS, enrich_anibis_batch
 from immo_ne_collector.services.anibis_filters import FilterStats, filter_collection_batch
-from immo_ne_collector.services.collection import collect_and_normalize
+from immo_ne_collector.services.collection import (
+    apply_ocr_address_completion,
+    collect_and_normalize,
+)
 from immo_ne_collector.services.exports import ExportFileResult, export_all_csv
 from immo_ne_collector.services.persistence import persist_collection_batch
 from immo_ne_collector.services.quality import QualityExportResult, export_quality_report_csv
@@ -563,6 +566,9 @@ async def _collect_source(
             notes.append(
                 "WARNING: fiches de détail désactivées : prix/pièces/surface Anibis non vérifiés."
             )
+        filtered_batch, ocr_found = await apply_ocr_address_completion(filtered_batch)
+        if ocr_found:
+            notes.append(f"OCR des photos : {ocr_found} adresse(s) retrouvée(s), à vérifier.")
         persistence_result = await persist_collection_batch(filtered_batch)
 
         parsed_pages += 1

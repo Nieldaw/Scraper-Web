@@ -5,7 +5,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
@@ -17,6 +17,7 @@ from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
 from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
+from immo_ne_collector.services import email_generation, email_sending
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
 from immo_ne_collector.services.collection_jobs import (
     DISABLED_SOURCES,
@@ -233,6 +234,17 @@ async def toggle_processed(
     row.is_processed = processed == "1"
     await session.commit()
     return RedirectResponse(f"/properties/{property_id}", status_code=303)
+
+
+@router.post("/properties/{property_id}/email")
+async def generate_email(property_id: UUID, session: SessionDep, background: BackgroundTasks):
+    """Lance la génération d'un brouillon pour ce bien, puis ouvre /prospection."""
+    if await get_property(session, property_id) is None:
+        raise HTTPException(status_code=404, detail="Bien introuvable")
+    if not email_generation.get_api_key():
+        return RedirectResponse("/prospection?notice=no_key", status_code=303)
+    background.add_task(email_generation.generate_draft_for_property, property_id)
+    return RedirectResponse("/prospection?notice=generating", status_code=303)
 
 
 @router.get("/mandates", response_class=HTMLResponse)
@@ -560,16 +572,31 @@ async def prospection_page(
     request: Request,
     session: SessionDep,
     status: Annotated[str, Query(pattern="^(all|draft|validated|sent)$")] = "all",
+    notice: Annotated[
+        str | None, Query(pattern="^(generating|no_key|sent|send_error)$")
+    ] = None,
+    code: Annotated[str | None, Query(max_length=40)] = None,
+    detail: Annotated[str | None, Query(max_length=300)] = None,
 ):
     drafts = await drafts_service.list_drafts(session, status)
+    send_error = None
+    if notice == "send_error":
+        send_error = detail or email_sending.SEND_ERRORS.get(code or "", "Envoi impossible.")
     return _render(
         request,
         "prospection.html",
         "prospection",
         drafts=drafts,
+        send_error=send_error,
+        smtp_ready=email_sending.smtp_config_from_settings() is not None,
+        agency_emails={d.id: email_sending.agency_email_for_property(d.property) for d in drafts},
+        placeholders={
+            d.id: bool(email_sending.find_placeholders(d.generated_text)) for d in drafts
+        },
         counts=await drafts_service.count_by_status(session),
         tabs=drafts_service.STATUS_TABS,
         status=status,
+        notice=notice,
         labels=drafts_service.STATUS_LABELS,
         transitions=drafts_service.ALLOWED_TRANSITIONS,
     )
@@ -592,6 +619,27 @@ async def prospection_set_status(
         raise HTTPException(status_code=404, detail="Brouillon introuvable")
     target = back if back in drafts_service.STATUS_LABELS else "all"
     return RedirectResponse(f"/prospection?status={target}", status_code=303)
+
+
+@router.post("/prospection/{draft_id}/send")
+async def prospection_send(
+    draft_id: UUID,
+    session: SessionDep,
+    recipient: Annotated[str, Form(max_length=320)],
+    back: Annotated[str, Form()] = "all",
+):
+    """Envoie par SMTP un brouillon validé, au destinataire confirmé dans le formulaire."""
+    target = back if back in drafts_service.STATUS_LABELS else "all"
+    try:
+        draft = await email_sending.send_draft(session, draft_id, recipient)
+    except email_sending.SendError as exc:
+        query = {"status": target, "notice": "send_error", "code": exc.code}
+        if exc.detail:
+            query["detail"] = exc.detail[:300]
+        return RedirectResponse(f"/prospection?{urlencode(query)}", status_code=303)
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Brouillon introuvable")
+    return RedirectResponse(f"/prospection?status={target}&notice=sent", status_code=303)
 
 
 @router.get("/costs", response_class=HTMLResponse)

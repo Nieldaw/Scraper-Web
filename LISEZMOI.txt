@@ -10,5 +10,5 @@ IMMO COLLECTOR - Demarrage rapide (Windows)
 3. Votre navigateur s'ouvre sur  http://localhost:8000
    Pour arreter : double-cliquez sur  arreter.bat
 
-Le mode d'emploi complet est dans GUIDE_UTILISATION.md
-(section "Installation pour un utilisateur").
+Le mode d'emploi complet est dans GUIDE_UTILISATEUR.md
+(section 1 "Installer l'application").

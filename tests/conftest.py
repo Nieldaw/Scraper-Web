@@ -41,6 +41,8 @@ TEST_DATABASE_URL = _resolve_test_url()
 # Doit précéder tout import de immo_ne_collector.db (qui crée l'engine à l'import).
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["GEOCODING_ENABLED"] = "false"  # jamais de réseau dans les tests
+os.environ["OCR_ENABLED"] = "false"  # ni téléchargement de photos
+os.environ["SMTP_HOST"] = ""  # ni envoi d'e-mail réel (les tests injectent leur config)
 get_settings.cache_clear()
 
 from immo_ne_collector.db import AsyncSessionLocal, Base, engine  # noqa: E402

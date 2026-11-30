@@ -108,11 +108,15 @@ class ApifyUsage(Base):
 class EmailDraftStatus(StrEnum):
     DRAFT = "draft"  # généré, à relire
     VALIDATED = "validated"  # relu et approuvé à la main
-    SENT = "sent"  # envoyé manuellement par l'utilisateur
+    SENT = "sent"  # envoyé par l'utilisateur (bouton « Envoyer » ou marqué à la main)
 
 
 class EmailDraft(Base):
-    """Brouillon d'e-mail de contact pour un bien. Jamais envoyé automatiquement."""
+    """Brouillon d'e-mail de contact pour un bien.
+
+    Jamais envoyé automatiquement : l'envoi SMTP n'a lieu que sur clic « Envoyer » d'un brouillon
+    validé (``sent_to`` garde alors le destinataire).
+    """
 
     __tablename__ = "email_drafts"
 
@@ -124,6 +128,7 @@ class EmailDraft(Base):
     status: Mapped[str] = mapped_column(String(20), default=EmailDraftStatus.DRAFT, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_to: Mapped[str | None] = mapped_column(String(320))
 
     property: Mapped["Property"] = relationship()
 

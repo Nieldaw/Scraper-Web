@@ -1,11 +1,19 @@
+import asyncio
+import io
+import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from immo_ne_collector.scrapers.base import RawListing
+from immo_ne_collector.services.images import extract_image_urls
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_price_chf(value: str | int | float | None) -> Decimal | None:
@@ -213,3 +221,152 @@ def normalize_raw_listing(listing: RawListing) -> NormalizedListing:
     )
     missing_fields = [field for field in IMPORTANT_FIELDS if getattr(normalized, field) is None]
     return normalized.model_copy(update={"missing_fields": missing_fields})
+
+
+# --- OCR des photos : retrouver une adresse manquante (panneau de rue) ----------------------
+#
+# Étape facultative (OCR_ENABLED=true), appliquée après le filtrage canton/vente et avant la
+# persistance. Elle ne remplit que ``address_full`` quand il est vide, et marque la provenance
+# dans ``raw_data`` (``address_source = "ocr"``) : une adresse lue sur une photo reste à vérifier.
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+IMAGE_TIMEOUT_SECONDS = 10.0
+IMAGE_DELAY_SECONDS = 0.5
+
+_STREET_TYPES = (
+    r"rue|route|rte|chemin|ch|avenue|av|boulevard|bd|place|pl|ruelle|impasse|all[ée]e|quai"
+    r"|sentier|passage|faubourg|fbg|promenade|esplanade|rampe|mont[ée]e|cour|square|clos"
+)
+_NAME_WORD = r"(?:[dl][\'’]\s?)?[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\'’.-]*"
+_HOUSE_NUMBER = r"(?:[ ,]+(?P<number>\d{1,4}\s?[a-dA-D]?)\b)?"
+_FR_STREET_RE = re.compile(
+    rf"\b(?P<street>(?:{_STREET_TYPES})\.?\s+{_NAME_WORD}(?:\s+{_NAME_WORD}){{0,4}})"
+    + _HOUSE_NUMBER,
+    re.IGNORECASE,
+)
+_DE_STREET_RE = re.compile(
+    r"\b(?P<street>[A-ZÄÖÜ][a-zäöüß-]{2,}(?:strasse|straße|str\.|weg|gasse|platz))" + _HOUSE_NUMBER
+)
+_TRAILING_NOISE = re.compile(r"[\s.,;:\-’\']+$")
+
+
+class OcrUnavailableError(RuntimeError):
+    """pytesseract, Pillow ou le binaire tesseract ne sont pas installés."""
+
+
+def extract_text_from_image(image: bytes | str | Path, *, lang: str = "fra") -> str:
+    """Texte lu par OCR (tesseract) dans une image (octets ou chemin de fichier).
+
+    Lève ``OcrUnavailableError`` si l'OCR n'est pas installé ; ``ValueError`` si l'image est
+    illisible.
+    """
+    try:
+        import pytesseract
+        from PIL import Image, ImageOps, UnidentifiedImageError
+    except ImportError as exc:  # dépendances facultatives : pip install -e '.[ocr]'
+        raise OcrUnavailableError("pytesseract/Pillow absents (pip install -e '.[ocr]')") from exc
+
+    source = io.BytesIO(image) if isinstance(image, bytes) else Path(image)
+    try:
+        with Image.open(source) as img:
+            prepared = ImageOps.grayscale(ImageOps.exif_transpose(img))
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError(f"image illisible : {exc}") from exc
+    try:
+        return pytesseract.image_to_string(prepared, lang=lang)
+    except pytesseract.TesseractNotFoundError as exc:
+        raise OcrUnavailableError("binaire tesseract introuvable") from exc
+
+
+def find_street_address_in_text(text: str | None) -> str | None:
+    """Première adresse de rue plausible (« Rue du Seyon 12 », « Bahnhofstrasse 3 ») du texte."""
+    if not text:
+        return None
+    for line in text.splitlines():
+        line = " ".join(line.split())
+        if len(line) < 6:
+            continue
+        for pattern in (_FR_STREET_RE, _DE_STREET_RE):
+            match = pattern.search(line)
+            if not match:
+                continue
+            street = _TRAILING_NOISE.sub("", match.group("street"))
+            letters = sum(ch.isalpha() for ch in street)
+            if letters < 6:  # « Rue A » : bruit d'OCR
+                continue
+            street = street[0].upper() + street[1:]
+            number = match.group("number")
+            return f"{street} {number.replace(' ', '')}" if number else street
+    return None
+
+
+ImageFetcher = Callable[[str], Awaitable[bytes | None]]
+
+
+async def fetch_image_bytes(url: str) -> bytes | None:
+    """Télécharge une image (http/https, 5 Mo max). ``None`` si ce n'est pas une image."""
+    import httpx
+
+    async with httpx.AsyncClient(timeout=IMAGE_TIMEOUT_SECONDS, follow_redirects=True) as client:
+        async with client.stream("GET", url) as response:
+            response.raise_for_status()
+            if not response.headers.get("content-type", "").startswith("image/"):
+                return None
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > MAX_IMAGE_BYTES:
+                    return None
+                chunks.append(chunk)
+            return b"".join(chunks)
+
+
+async def complete_address_with_ocr(
+    listing: NormalizedListing,
+    *,
+    lang: str = "fra",
+    max_images: int = 3,
+    fetch_image: ImageFetcher | None = None,
+    delay_seconds: float = IMAGE_DELAY_SECONDS,
+) -> NormalizedListing:
+    """Si l'adresse manque et qu'une photo existe, cherche un panneau de rue par OCR.
+
+    Ne lève jamais : en cas d'échec, l'annonce est renvoyée inchangée. L'adresse trouvée ne
+    contient le numéro que s'il figure à côté du nom de rue ; sans numéro, le bien reste
+    « Adresse manquante » pour SITN.
+    """
+    if listing.address_full:
+        return listing
+    urls = extract_image_urls(listing.raw_data, limit=max(0, max_images))
+    if not urls:
+        return listing
+    fetch = fetch_image or fetch_image_bytes
+    for index, url in enumerate(urls):
+        if index and delay_seconds > 0:
+            await asyncio.sleep(delay_seconds)
+        try:
+            content = await fetch(url)
+            if not content:
+                continue
+            text = await asyncio.to_thread(extract_text_from_image, content, lang=lang)
+        except OcrUnavailableError as exc:
+            logger.warning("OCR indisponible : %s", exc)
+            return listing
+        except Exception as exc:  # réseau, image illisible… : on passe à la photo suivante
+            logger.debug("OCR ignoré pour %s : %s", url, exc)
+            continue
+        address = find_street_address_in_text(text)
+        if not address:
+            continue
+        raw_data = {
+            **listing.raw_data,
+            "address_source": "ocr",
+            "ocr_image_url": url,
+            "ocr_address": address,
+        }
+        missing = [field for field in listing.missing_fields if field != "address_full"]
+        return listing.model_copy(
+            update={"address_full": address, "raw_data": raw_data, "missing_fields": missing}
+        )
+    return listing

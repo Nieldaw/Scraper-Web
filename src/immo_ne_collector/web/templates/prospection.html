@@ -3,8 +3,18 @@
 {% block content %}
 <header class="page-head">
   <h1>Prospection</h1>
-  <p class="muted">Brouillons d'e-mails générés par votre script. Relisez-les : rien n'est envoyé d'ici, vous envoyez vous-même puis marquez le brouillon comme envoyé.</p>
+  <p class="muted">Brouillons d'e-mails générés par votre script. Relisez-les et validez-les : un brouillon validé peut être envoyé d'ici à l'agence (bouton « Envoyer »), ou depuis votre messagerie puis marqué comme envoyé. Rien ne part sans votre clic.</p>
 </header>
+
+{% if notice == "generating" %}
+<p class="notice notice-success">Génération en cours pour le bien choisi (environ 10 à 30 secondes). Rechargez la page pour voir le brouillon apparaître.</p>
+{% elif notice == "no_key" %}
+<p class="notice notice-warning">Aucune clé API Anthropic n'est configurée : le brouillon n'a pas été généré. Définissez <code>ANTHROPIC_API_KEY</code> (voir le guide), puis réessayez.</p>
+{% elif notice == "sent" %}
+<p class="notice notice-success" role="status">E-mail envoyé. Le brouillon est passé au statut « Envoyé ».</p>
+{% elif notice == "send_error" %}
+<p class="notice notice-error" role="alert">L'e-mail n'a pas été envoyé. {{ send_error }}</p>
+{% endif %}
 
 <div class="tabs prosp-tabs" role="navigation" aria-label="Statut des brouillons">
   {% for value, label in tabs %}
@@ -21,7 +31,7 @@
       <p class="muted small">{{ [p.postal_code, p.city] | select | join(" ") or "Adresse inconnue" }}
         {% if p.price_chf is not none %} · CHF {{ "{:,.0f}".format(p.price_chf).replace(",", "'") }}{% endif %}
         · généré le {{ d.created_at.strftime("%d.%m.%Y %H:%M") }}
-        {% if d.sent_at %}· envoyé le {{ d.sent_at.strftime("%d.%m.%Y %H:%M") }}{% endif %}</p>
+        {% if d.sent_at %}· envoyé le {{ d.sent_at.strftime("%d.%m.%Y %H:%M") }}{% if d.sent_to %} à {{ d.sent_to }}{% endif %}{% endif %}</p>
     </div>
     <span class="status status-draft-{{ d.status }}">{{ labels.get(d.status, d.status) }}</span>
   </header>
@@ -37,6 +47,22 @@
     {% endif %}
     {% endfor %}
   </div>
+  {% if d.status == "validated" %}
+  {% set agency_email = agency_emails.get(d.id) %}
+  <form method="post" action="/prospection/{{ d.id }}/send" class="draft-send">
+    <input type="hidden" name="back" value="{{ status }}">
+    <label for="recipient-{{ d.id }}">Destinataire (contact de l'agence)</label>
+    <input type="email" id="recipient-{{ d.id }}" name="recipient" value="{{ agency_email or '' }}" required maxlength="320" placeholder="contact@agence.ch" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>
+    <button type="submit" class="btn-primary" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>Envoyer</button>
+    {% if not smtp_ready %}
+    <p class="muted small">Envoi direct non configuré (<code>SMTP_HOST</code>, <code>SMTP_FROM</code>) : envoyez depuis votre messagerie, puis marquez le brouillon comme envoyé.</p>
+    {% elif placeholders.get(d.id) %}
+    <p class="muted small">Le texte contient encore « [Votre nom] » ou « [Votre agence] » : envoi bloqué.</p>
+    {% elif not agency_email %}
+    <p class="muted small">Aucune adresse d'agence dans l'annonce : saisissez celle indiquée sur l'annonce d'origine.</p>
+    {% endif %}
+  </form>
+  {% endif %}
 </article>
 {% else %}
 <p class="empty">{% if counts.get("all", 0) == 0 %}Aucun brouillon pour le moment. Ils apparaîtront ici dès que votre script les aura enregistrés dans <code>email_drafts</code>.{% else %}Aucun brouillon dans cette catégorie.{% endif %}</p>
