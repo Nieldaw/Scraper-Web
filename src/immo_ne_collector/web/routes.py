@@ -1,16 +1,19 @@
 """Pages HTML (Jinja2 + HTMX) : tableau de bord, propriétés, mandats."""
 
-from datetime import UTC, datetime
+import csv
+import io
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from immo_ne_collector.api.routes import mandate_create_to_criteria, property_to_out
 from immo_ne_collector.db import get_session
@@ -26,6 +29,7 @@ from immo_ne_collector.services.collection_jobs import (
     MAX_DETAILS_UI,
     MAX_LISTINGS_UI,
     MAX_PAGES_UI,
+    SOURCE_NOTES,
     CollectionBusyError,
     launch_collection,
     running_collection,
@@ -42,6 +46,7 @@ from immo_ne_collector.services.html_import import (
     HtmlImportError,
     import_html_page,
 )
+from immo_ne_collector.services.exports import EXPORT_HEADERS, property_to_export_row
 from immo_ne_collector.services.images import extract_image_urls
 from immo_ne_collector.services.mandates import (
     apply_search_mandate,
@@ -57,21 +62,51 @@ from immo_ne_collector.services.property_history import (
 )
 from immo_ne_collector.services.property_queries import (
     MAX_PAGE_SIZE,
+    RECENT_HOURS,
+    SORT_LABELS,
     SORTS,
     TOOLTIPS,
     PropertyFilters,
     count_by_status,
+    filtered_query,
     get_property,
     search_properties,
     sitn_status_label,
     status_display,
 )
+from immo_ne_collector.services.property_refresh import MAX_REFRESH, refresh_properties
 from immo_ne_collector.services.run_diagnostics import top_level_runs
 from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-templates.env.globals.update(status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ)
+
+
+def is_recent(first_seen_at: datetime | None) -> bool:
+    """Badge « Nouveau » : première collecte il y a moins de RECENT_HOURS heures."""
+    if first_seen_at is None:
+        return False
+    if first_seen_at.tzinfo is None:
+        first_seen_at = first_seen_at.replace(tzinfo=UTC)
+    return datetime.now(UTC) - first_seen_at < timedelta(hours=RECENT_HOURS)
+
+
+STATIC_DIR = BASE_DIR / "static"
+
+
+def asset(path: str) -> str:
+    """URL d'un fichier statique avec sa date de modification : un navigateur ne garde jamais
+    une ancienne version en cache (cause d'un bouton de thème « sans effet »)."""
+    try:
+        version = int((STATIC_DIR / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
+
+
+templates.env.globals.update(
+    status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset
+)
 
 router = APIRouter(include_in_schema=False)
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -146,8 +181,16 @@ async def properties_page(
     max_price: str | None = None,
     min_rooms: str | None = None,
     unprocessed: str | None = None,
+    agency: Annotated[str | None, Query(max_length=200)] = None,
     sort: Annotated[str, Query(pattern=f"^({'|'.join(SORTS)})$")] = "recent",
     page: Annotated[int, Query(ge=1)] = 1,
+    done: Annotated[str | None, Query(pattern="^(processed|unprocessed|refresh)$")] = None,
+    n: Annotated[int, Query(ge=0)] = 0,
+    changed: Annotated[int, Query(ge=0)] = 0,
+    unsupported: Annotated[int, Query(ge=0)] = 0,
+    failed: Annotated[int, Query(ge=0)] = 0,
+    over: Annotated[int, Query(ge=0)] = 0,
+    blocked: Annotated[str | None, Query(max_length=20)] = None,
 ):
     filters = PropertyFilters(
         q=q,
@@ -159,6 +202,7 @@ async def properties_page(
         max_price=_opt_float(max_price),
         min_rooms=_opt_float(min_rooms),
         unprocessed=bool(unprocessed),
+        agency=agency,
         sort=sort,
     )
     # Requête HTMX (filtre/pagination) : on ne renvoie que la grille.
@@ -181,9 +225,18 @@ async def properties_page(
             "max_price": _num_str(filters.max_price),
             "min_rooms": _num_str(filters.min_rooms),
             "unprocessed": "1" if unprocessed else "",
+            "agency": agency or "",
             "sort": sort,
         },
         "status_tabs": STATUS_TABS,
+        "sort_labels": SORT_LABELS,
+        "max_refresh": MAX_REFRESH,
+        "bulk_result": {
+            "done": done, "n": n, "changed": changed, "unsupported": unsupported,
+            "failed": failed, "over": over, "blocked": blocked,
+        }
+        if done
+        else None,
     }
     if not is_fragment:
         options = await load_filter_options(session)
@@ -193,11 +246,92 @@ async def properties_page(
             min_price_steps=with_current_option(list(PRICE_STEPS), filters.min_price),
             max_price_steps=with_current_option(list(PRICE_STEPS), filters.max_price),
             room_steps=with_current_option(list(ROOM_STEPS), filters.min_rooms),
+            agencies=with_current_option(list(options.agencies), agency or None),
         )
     context["qs"] = urlencode({k: v for k, v in context["filters"].items() if v})
     if is_fragment:
         return _render(request, "_property_grid.html", "properties", **context)
     return _render(request, "properties.html", "properties", **context)
+
+
+# Paramètres de filtre conservés après une action groupée (retour sur la même liste).
+_LIST_PARAMS = (
+    "q", "status", "city", "canton", "property_type", "min_price", "max_price", "min_rooms",
+    "unprocessed", "agency", "sort", "page",
+)  # fmt: skip
+EXPORT_MAX_ROWS = 5000
+
+
+def _list_qs(raw: str) -> dict[str, str]:
+    return {k: v for k, v in parse_qsl(raw or "") if k in _LIST_PARAMS and v}
+
+
+@router.get("/properties/export.csv")
+async def export_properties_csv(
+    session: SessionDep,
+    q: str | None = None,
+    status: Annotated[str, Query(pattern="^(all|new|modified|inactive)$")] = "all",
+    city: str | None = None,
+    canton: str | None = None,
+    property_type: str | None = None,
+    min_price: str | None = None,
+    max_price: str | None = None,
+    min_rooms: str | None = None,
+    unprocessed: str | None = None,
+    agency: Annotated[str | None, Query(max_length=200)] = None,
+    sort: Annotated[str, Query(pattern=f"^({'|'.join(SORTS)})$")] = "recent",
+):
+    """Biens correspondant aux filtres de la page, toutes pages confondues (format MASTER).
+
+    Point-virgule + BOM UTF-8 : s'ouvre tel quel dans Excel (réglages suisses / français).
+    """
+    filters = PropertyFilters(
+        q=q, status=status, city=city, canton=canton, property_type=property_type,
+        min_price=_opt_float(min_price), max_price=_opt_float(max_price),
+        min_rooms=_opt_float(min_rooms), unprocessed=bool(unprocessed), agency=agency, sort=sort,
+    )  # fmt: skip
+    query = filtered_query(filters).options(selectinload(Property.listings)).limit(EXPORT_MAX_ROWS)
+    rows = (await session.execute(query)).scalars().all()
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=EXPORT_HEADERS, delimiter=";")
+    writer.writeheader()
+    writer.writerows(property_to_export_row(row) for row in rows)
+    stamp = datetime.now(LOCAL_TZ).strftime("%Y%m%d-%H%M")
+    return Response(
+        "\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="proprietes_{stamp}.csv"'},
+    )
+
+
+@router.post("/properties/bulk")
+async def properties_bulk(
+    session: SessionDep,
+    action: Annotated[str, Form(pattern="^(processed|unprocessed|refresh)$")],
+    ids: Annotated[list[UUID], Form()] = [],  # noqa: B006 (valeur par défaut de FastAPI)
+    back: Annotated[str, Form(max_length=2000)] = "",
+):
+    """Action groupée sur les biens cochés, puis retour à la même liste (filtres conservés)."""
+    query = _list_qs(back)
+    ids = list(dict.fromkeys(ids))
+    if action == "refresh":
+        report = await refresh_properties(session, ids)
+        query.update(
+            done="refresh", n=report.refreshed, changed=report.changed,
+            unsupported=report.unsupported, failed=report.failed, over=report.over_cap,
+        )  # fmt: skip
+        if report.stopped_reason:
+            query["blocked"] = report.stopped_reason
+    else:
+        result = await session.execute(
+            update(Property)
+            .where(Property.id.in_(ids))
+            .values(is_processed=action == "processed")
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+        query.update(done=action, n=result.rowcount if ids else 0)
+    return RedirectResponse(f"/properties?{urlencode(query)}", status_code=303)
 
 
 @router.get("/properties/{property_id}", response_class=HTMLResponse)
@@ -506,12 +640,13 @@ def _settings_context(*, values: dict | None = None, error: str | None = None) -
             "listings": MAX_LISTINGS_UI,
             "details": MAX_DETAILS_UI,
         },
+        "source_notes": SOURCE_NOTES,
         "values": values
         or {
-            "sources": ["anibis"],
-            "cantons": list(ROMANDY_CANTONS),  # toute la Romandie par défaut
-            "max_pages": "1",
-            "max_listings": "10",
+            "sources": list(ENABLED_SOURCES),  # toutes les sources cochées par défaut
+            "cantons": ["NE"],
+            "max_pages": str(MAX_PAGES_UI),
+            "max_listings": "",
             "enrich_details": True,
             "max_details": "30",
         },

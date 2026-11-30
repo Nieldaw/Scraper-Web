@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,7 +25,18 @@ STATUS_LABELS: dict[str, str] = {
     PropertyStatus.INACTIVE: "inactive",
     PropertyStatus.REMOVED: "inactive",
 }
-SORTS = ("recent", "price_asc", "price_desc")
+SORT_LABELS: dict[str, str] = {
+    "recent": "Vus récemment",
+    "newest": "Date d'arrivée : plus récents",
+    "oldest": "Date d'arrivée : plus anciens",
+    "price_asc": "Prix croissant",
+    "price_desc": "Prix décroissant",
+    "area_asc": "Surface croissante",
+    "area_desc": "Surface décroissante",
+}
+SORTS = tuple(SORT_LABELS)
+# Badge « Nouveau » : bien vu pour la première fois il y a moins de 24 h.
+RECENT_HOURS = 24
 MAX_PAGE_SIZE = 100
 
 __all__ = ["extract_image_url"]
@@ -77,7 +88,7 @@ STATUS_DISPLAY: dict[str, str] = {
 # Explications affichées au survol (infobulles).
 TOOLTIPS: dict[str, str] = {
     "all": "Tous les biens collectés, quel que soit leur statut.",
-    "new": "Vus pour la première fois lors de la dernière collecte (moins de 24 h).",
+    "new": "Vu lors d'une seule collecte jusqu'ici, sans changement depuis.",
     "modified": "Le prix, le titre, les pièces ou la surface ont changé depuis la collecte précédente.",
     "inactive": "Plus vus sur le site depuis 7 jours : probablement vendus ou retirés.",
     "active": "Toujours en ligne, sans changement récent.",
@@ -89,7 +100,21 @@ TOOLTIPS: dict[str, str] = {
     "max_price": "Prix de vente maximum, en francs suisses.",
     "min_rooms": "Nombre minimum de pièces (ex. 3.5).",
     "unprocessed": "Masque les biens que vous avez déjà marqués comme traités.",
-    "sort": "Ordre d'affichage de la liste.",
+    "sort": "Ordre d'affichage : date (vus récemment, ou date d'arrivée), prix ou surface. "
+    "Les biens sans valeur passent en dernier.",
+    "agency_filter": "Agence ou annonceur indiqué dans l'annonce. La liste ne contient que "
+    "les agences connues : certaines sources (Anibis) ne la donnent pas.",
+    "recent_badge": "Arrivé il y a moins de 24 h : vu pour la première fois lors d'une "
+    "collecte récente.",
+    "btn_export": "Télécharge en CSV tous les biens qui correspondent aux filtres actuels "
+    "(toutes les pages). Séparateur point-virgule, s'ouvre directement dans Excel.",
+    "select": "Sélectionner ce bien pour une action groupée.",
+    "select_page": "Sélectionne tous les biens de la page affichée.",
+    "bulk_processed": "Marque les biens sélectionnés comme traités. Réversible.",
+    "bulk_unprocessed": "Remet les biens sélectionnés dans « Non traités ».",
+    "bulk_refresh": "Relit maintenant la fiche de chaque bien sélectionné sur le site d'origine "
+    "(Anibis uniquement), 20 biens au plus, une page par seconde. Les changements de prix "
+    "apparaissent dans l'historique.",
     "verified": "Prix lu sur la fiche de l'annonce : fiable.",
     "estimated": "Prix de la page de résultats : peut être inexact. Non confirmé sur la fiche.",
     "processed": "Vous avez marqué ce bien comme traité.",
@@ -158,7 +183,41 @@ class PropertyFilters:
     max_price: float | None = None
     min_rooms: float | None = None
     unprocessed: bool = False
+    agency: str | None = None
     sort: str = "recent"
+
+
+# Mêmes clés, dans le même ordre, que property_history.extract_agency_name (texte ou {name: …}).
+_AGENCY_SQL_KEYS = (
+    "agency_name", "agency", "advertiser_name", "advertiser", "provider_name", "seller",
+)  # fmt: skip
+
+
+def _agency_part(key: str):
+    value = Property.raw_data[key]
+    text = case(
+        (func.jsonb_typeof(value) == "string", value.astext),
+        (
+            func.jsonb_typeof(value) == "object",
+            func.coalesce(value["name"].astext, value["companyName"].astext),
+        ),
+    )
+    return func.nullif(func.regexp_replace(func.btrim(text), r"\s+", " ", "g"), "")
+
+
+def agency_expression():
+    """Nom d'agence calculé en SQL depuis raw_data (NULL si inconnu)."""
+    return func.coalesce(*(_agency_part(key) for key in _AGENCY_SQL_KEYS))
+
+
+async def list_agencies(session: AsyncSession) -> list[str]:
+    """Agences distinctes connues (insensible à la casse), triées."""
+    expr = agency_expression()
+    rows = (await session.execute(select(expr).where(expr.is_not(None)).distinct())).scalars()
+    seen: dict[str, str] = {}
+    for name in rows:
+        seen.setdefault(name.lower(), name)
+    return sorted(seen.values(), key=str.lower)
 
 
 def _apply_filters(query, filters: PropertyFilters):
@@ -192,6 +251,8 @@ def _apply_filters(query, filters: PropertyFilters):
         query = query.where(Property.rooms >= filters.min_rooms)
     if filters.unprocessed:
         query = query.where(Property.is_processed.is_(False))
+    if filters.agency and filters.agency.strip():
+        query = query.where(func.lower(agency_expression()) == filters.agency.strip().lower())
     return query
 
 
@@ -200,11 +261,26 @@ def _apply_sort(query, sort: str):
         return query.order_by(Property.price_chf.asc().nulls_last(), Property.id)
     if sort == "price_desc":
         return query.order_by(Property.price_chf.desc().nulls_last(), Property.id)
+    if sort == "area_asc":
+        return query.order_by(Property.living_area_m2.asc().nulls_last(), Property.id)
+    if sort == "area_desc":
+        return query.order_by(Property.living_area_m2.desc().nulls_last(), Property.id)
+    if sort == "newest":
+        return query.order_by(Property.first_seen_at.desc(), Property.id)
+    if sort == "oldest":
+        return query.order_by(Property.first_seen_at.asc(), Property.id)
     return query.order_by(Property.last_seen_at.desc(), Property.id)
 
 
 def escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def filtered_query(filters: PropertyFilters):
+    """Requête filtrée et triée, sans pagination (export CSV)."""
+    if filters.q:
+        filters = replace(filters, q=escape_like(filters.q))
+    return _apply_sort(_apply_filters(select(Property), filters), filters.sort)
 
 
 async def search_properties(

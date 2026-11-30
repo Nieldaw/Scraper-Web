@@ -1,39 +1,44 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, button, section, alert, empty_state, property_card, INPUT, CHECKBOX, CHECK_LABEL, LABEL, HINT, CARD, TRANS, FOCUS, H2 with context %}
+{% from "_icons.html" import icon %}
 {% block title %}Mandats – Immo Collector{% endblock %}
 {% block content %}
-<header class="page-head">
-  <h1>Mandats</h1>
-  <p class="muted">Recherches enregistrées pour le prospecteur.</p>
-</header>
-<div class="two-col">
-  <section>
-    <h2>Nouveau mandat</h2>
-    {% if form %}<p class="notice notice-success">Formulaire pré-rempli d'après le bien choisi : ajustez les critères avant de créer le mandat.</p>{% endif %}
+{{ page_header("Mandats", "Recherches enregistrées pour le prospecteur.") }}
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <section class="{{ CARD }} space-y-6 p-6 lg:col-span-2">
+    <h2 class="{{ H2 }}">Nouveau mandat</h2>
+    {% if form %}{% call alert("accent") %}Formulaire pré-rempli d'après le bien choisi : ajustez les critères avant de créer le mandat.{% endcall %}{% endif %}
     {# Les attributs HTMX sont sur un div parent : HTMX valide tout <form> qui déclenche une requête,
        ce qui bloquait l'aperçu tant que le champ « Nom » (obligatoire) était vide. #}
     <div hx-get="/mandates/preview" hx-include="find form" hx-trigger="load, input changed delay:300ms, change" hx-target="#match-box" hx-swap="innerHTML">
-    <form method="post" action="/mandates" class="form">
-      <label>Nom <input name="name" required value="{{ form.get('name', '') }}"></label>
-      <div class="field">
-        <span class="field-label" data-tip="Communes concernées. Sans sélection, toutes les villes sont acceptées." tabindex="0">Villes</span>
-        <details class="multi" data-multi>
-          <summary data-multi-label data-empty="Toutes les villes">Toutes les villes</summary>
-          <div class="multi-panel">
-            <input type="search" class="multi-filter" placeholder="Filtrer les villes…" aria-label="Filtrer les villes" autocomplete="off">
-            <div class="multi-list">
-              {% for c in cities %}<label class="check multi-item"><input type="checkbox" name="cities" value="{{ c }}" {{ "checked" if c.lower() in selected_cities }}> {{ c }}</label>
-              {% else %}<p class="muted small">Aucune ville en base pour le moment.</p>{% endfor %}
+    <form method="post" action="/mandates" class="space-y-6">
+      <div class="space-y-1.5">
+        <label for="mandate-name" class="{{ LABEL }}">Nom</label>
+        <input id="mandate-name" name="name" required value="{{ form.get('name', '') }}" class="{{ INPUT }}">
+      </div>
+      <div class="field space-y-1.5">
+        <span class="field-label {{ LABEL }}" data-tippy-content="Communes concernées. Sans sélection, toutes les villes sont acceptées." tabindex="0">Villes</span>
+        <details class="multi relative" data-multi>
+          <summary data-multi-label data-empty="Toutes les villes" class="{{ INPUT }} flex cursor-pointer items-center justify-between">Toutes les villes</summary>
+          <div class="absolute left-0 right-0 z-20 mt-2 space-y-2 rounded-xl border border-border bg-surface p-3 shadow-pop">
+            <input type="search" class="multi-filter {{ INPUT }}" placeholder="Filtrer les villes…" aria-label="Filtrer les villes" autocomplete="off">
+            <div class="multi-list max-h-64 space-y-1 overflow-y-auto">
+              {% for c in cities %}<label class="multi-item flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-fg hover:bg-surface-2 {{ TRANS }}"><input class="{{ CHECKBOX }}" type="checkbox" name="cities" value="{{ c }}" {{ "checked" if c.lower() in selected_cities }}> {{ c }}</label>
+              {% else %}<p class="{{ HINT }} px-2">Aucune ville en base pour le moment.</p>{% endfor %}
             </div>
           </div>
         </details>
       </div>
-      <fieldset class="field types">
-        <legend class="field-label" data-tip="Cochez un ou plusieurs types. Sans sélection, tous les types sont acceptés." tabindex="0">Type de bien</legend>
-        {% for value, label in options.property_types %}<label class="check"><input type="checkbox" name="property_types" value="{{ value }}" {{ "checked" if value in selected_types }}> {{ label }}</label>{% endfor %}
+      <fieldset class="field types space-y-2">
+        <legend class="field-label {{ LABEL }} mb-2" data-tippy-content="Cochez un ou plusieurs types. Sans sélection, tous les types sont acceptés." tabindex="0">Type de bien</legend>
+        <div class="flex flex-wrap gap-x-6 gap-y-2">
+        {% for value, label in options.property_types %}<label class="{{ CHECK_LABEL }}"><input class="{{ CHECKBOX }}" type="checkbox" name="property_types" value="{{ value }}" {{ "checked" if value in selected_types }}> {{ label }}</label>{% endfor %}
+        </div>
       </fieldset>
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
       {% for sl in sliders %}
-      <div class="field slider" data-slider data-unit="{{ sl.unit }}" data-key="{{ sl.key }}">
-        <div class="slider-head"><span class="field-label">{{ sl.label }}</span><output class="slider-out" data-out aria-live="off"></output></div>
+      <div class="field slider space-y-3" data-slider data-unit="{{ sl.unit }}" data-key="{{ sl.key }}">
+        <div class="flex items-baseline justify-between gap-2"><span class="field-label {{ LABEL }}">{{ sl.label }}</span><output class="slider-out text-xs text-muted tabular-nums" data-out aria-live="off"></output></div>
         <div class="dual">
           <div class="dual-fill" data-fill></div>
           <input type="range" data-role="min" min="{{ sl.low }}" max="{{ sl.high }}" step="{{ sl.step }}" value="{{ sl.min_value }}" aria-label="{{ sl.label }} minimum">
@@ -43,31 +48,38 @@
         <input type="hidden" name="{{ sl.max_name }}" data-hidden="max" value="{{ form.get(sl.max_name, '') }}">
       </div>
       {% endfor %}
-      <label class="check"><input type="checkbox" name="only_active" checked> Biens actifs uniquement</label>
-      <p class="match-box" id="match-box" role="status" aria-live="polite">Calcul…</p>
-      <button type="submit" data-tip="{{ TIPS.btn_create_mandate }}">Créer le mandat</button>
+      </div>
+      <label class="{{ CHECK_LABEL }}"><input type="checkbox" name="only_active" class="{{ CHECKBOX }}" checked> Biens actifs uniquement</label>
+      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+        <p class="match-box text-sm text-muted" id="match-box" role="status" aria-live="polite">Calcul…</p>
+        {{ button("Créer le mandat", variant="primary", icon_name="plus", tip=TIPS.btn_create_mandate) }}
+      </div>
     </form>
     </div>
   </section>
-  <section>
-    <h2>Mandats existants</h2>
-    {% for m in mandates %}
-    <p><a href="/mandates?selected={{ m.id }}" class="{{ 'active' if selected and selected.id == m.id }}">{{ m.name }}</a>
-      <span class="muted">{{ m.cities | join(", ") or "toutes villes" }}</span></p>
+  <section class="{{ CARD }} space-y-4 self-start p-6">
+    <h2 class="{{ H2 }}">Mandats existants</h2>
+    {% if mandates %}
+    <ul class="-mx-2 space-y-1">
+      {% for m in mandates %}
+      <li><a href="/mandates?selected={{ m.id }}" class="{{ 'active bg-surface-2' if selected and selected.id == m.id }} block rounded-lg px-2 py-2 hover:bg-surface-2 {{ TRANS }} {{ FOCUS }}">
+        <span class="block text-sm font-medium text-fg">{{ m.name }}</span>
+        <span class="block truncate text-xs text-muted">{{ m.cities | join(", ") or "toutes villes" }}</span></a></li>
+      {% endfor %}
+    </ul>
     {% else %}
-    <p class="muted">Aucun mandat.</p>
-    {% endfor %}
+    <p class="text-sm text-muted">Aucun mandat.</p>
+    {% endif %}
   </section>
 </div>
 {% if selected %}
-<section>
-  <h2>Résultats : {{ selected.name }} <span class="muted">({{ matches_total }} bien{{ "s" if matches_total != 1 }})</span></h2>
+{% call section("Résultats : " ~ selected.name ~ " (" ~ matches_total ~ " bien" ~ ("s" if matches_total != 1 else "") ~ ")") %}
   {% if matches %}
-  <div class="grid">{% for p in matches %}{% include "_card.html" %}{% endfor %}</div>
+  <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">{% for p in matches %}{{ property_card(p) }}{% endfor %}</div>
   {% else %}
-  <p class="empty">Aucun bien ne correspond à ce mandat.</p>
+  {{ empty_state("Aucun bien ne correspond à ce mandat.", "target") }}
   {% endif %}
-</section>
+{% endcall %}
 {% endif %}
-<script src="{{ url_for('static', path='mandate_form.js') }}" defer></script>
+<script src="{{ asset('mandate_form.js') }}" defer></script>
 {% endblock %}

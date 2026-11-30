@@ -1,56 +1,95 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, button, alert, toast, skeleton_cards, INPUT, SELECT, CHECKBOX, CHECK_LABEL, CARD, TRANS, FOCUS with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Propriétés – Immo Collector{% endblock %}
 {% block content %}
-<header class="page-head split">
-  <div>
-    <h1>Propriétés</h1>
-    <p class="muted">Annonces de vente collectées et dédupliquées.</p>
+{% call page_header("Propriétés", "Annonces de vente collectées et dédupliquées.") %}
+  {{ button("Nouveau mandat", variant="primary", href="/mandates", icon_name="plus", tip=TIPS.btn_new_mandate, attrs='data-tour="new-mandate"') }}
+{% endcall %}
+
+{% if bulk_result %}{% set r = bulk_result %}
+{% set warn = r.blocked or (r.done == 'refresh' and (r.failed or r.unsupported or r.over)) %}
+{% set message %}
+  {% if r.done == "processed" %}{{ r.n }} bien{{ "s" if r.n != 1 }} marqué{{ "s" if r.n != 1 }} comme traité{{ "s" if r.n != 1 }}.
+  {% elif r.done == "unprocessed" %}{{ r.n }} bien{{ "s" if r.n != 1 }} remis dans « Non traités ».
+  {% else %}Rafraîchissement : {{ r.n }} bien{{ "s" if r.n != 1 }} relu{{ "s" if r.n != 1 }} sur le site d'origine, dont {{ r.changed }} avec un changement (voir l'historique de la fiche).
+    {% if r.unsupported %}<br>{{ r.unsupported }} ignoré{{ "s" if r.unsupported != 1 }} : seules les annonces Anibis peuvent être relues.{% endif %}
+    {% if r.failed %}<br>{{ r.failed }} en échec (fiche introuvable ou illisible) : valeurs inchangées.{% endif %}
+    {% if r.over %}<br>{{ r.over }} non traité{{ "s" if r.over != 1 }} : {{ max_refresh }} biens au plus par rafraîchissement.{% endif %}
+    {% if r.blocked %}<br>Le site a refusé les requêtes ({{ r.blocked }}) : rafraîchissement interrompu. Réessayez plus tard.{% endif %}
+  {% endif %}
+{% endset %}
+{% if warn %}{% call alert("warning") %}{{ message }}{% endcall %}{% else %}{% call toast("success") %}{{ message }}{% endcall %}{% endif %}
+{% endif %}
+
+<form class="filterbar {{ CARD }} space-y-4 p-5" data-tour="filters" hx-get="/properties" hx-target="#results" hx-swap="outerHTML" hx-trigger="input changed delay:300ms from:input, change from:select, change from:.tabs, submit" hx-push-url="true">
+  <div class="flex flex-wrap items-center gap-4">
+    <label class="relative min-w-0 flex-1 basis-64" data-tippy-content="{{ TIPS.q }}">
+      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{{ icon("search") }}</span>
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher (titre, ville, adresse)…" aria-label="Rechercher" class="{{ INPUT }} pl-10">
+    </label>
+    <label class="flex items-center gap-2 text-sm text-muted" data-tippy-content="{{ TIPS.sort }}">Trier
+      <select name="sort" aria-label="Tri" class="{{ SELECT }} w-auto">
+        {% for value, label in sort_labels.items() %}<option value="{{ value }}" {{ "selected" if filters.sort == value }}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
   </div>
-  <a class="btn" href="/mandates" data-tour="new-mandate" data-tip="{{ TIPS.btn_new_mandate }}">{{ icon("plus") }}Nouveau mandat</a>
-</header>
-<form class="filterbar" data-tour="filters" hx-get="/properties" hx-target="#results" hx-swap="outerHTML" hx-trigger="input changed delay:300ms from:input, change from:select, change from:.tabs, submit" hx-push-url="true">
-  <label class="searchbox" data-tip="{{ TIPS.q }}">{{ icon("search") }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher (titre, ville, adresse)…"></label>
-  <div class="tabs" role="radiogroup" aria-label="Statut">
+  <div class="tabs flex flex-wrap gap-6 border-b border-border" role="radiogroup" aria-label="Statut">
     {% for value, label in status_tabs %}
-    <label class="tab" data-tip="{{ TIPS.get(value, '') }}"><input type="radio" name="status" value="{{ value }}" {{ "checked" if filters.status == value }}><span>{{ label }}</span></label>
+    <label class="tab -mb-px cursor-pointer"{% if TIPS.get(value) %} data-tippy-content="{{ TIPS.get(value) }}"{% endif %}>
+      <input type="radio" name="status" value="{{ value }}" class="peer sr-only" {{ "checked" if filters.status == value }}>
+      <span class="inline-flex h-9 items-center border-b-2 border-transparent text-sm font-medium text-muted hover:text-fg peer-checked:border-accent peer-checked:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent/60 rounded-sm {{ TRANS }}">{{ label }}</span>
+    </label>
     {% endfor %}
   </div>
-  <details class="more" {{ "open" if filters.city or filters.canton or filters.property_type or filters.min_price or filters.max_price or filters.min_rooms or filters.sort != "recent" }}>
-    <summary>Plus de filtres</summary>
-    <div class="more-grid">
-      <select name="city" title="{{ TIPS.city }}" aria-label="Ville">
+  <details class="more group" {{ "open" if filters.city or filters.canton or filters.property_type or filters.min_price or filters.max_price or filters.min_rooms or filters.agency }}>
+    <summary class="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-medium text-muted hover:text-fg {{ TRANS }} {{ FOCUS }}">{{ icon("filter") }}Plus de filtres<span class="transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none">{{ icon("chevron-down") }}</span></summary>
+    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <select name="city" data-tippy-content="{{ TIPS.city }}" aria-label="Ville" class="{{ SELECT }}">
         <option value="">Toutes les villes</option>
         {% for c in cities %}<option value="{{ c }}" {{ "selected" if filters.city.lower() == c.lower() }}>{{ c }}</option>{% endfor %}
       </select>
-      <select name="canton" title="{{ TIPS.canton }}" aria-label="Canton">
+      <select name="canton" data-tippy-content="{{ TIPS.canton }}" aria-label="Canton" class="{{ SELECT }}">
         <option value="">Tous les cantons</option>
         {% for c in options.cantons %}<option value="{{ c }}" {{ "selected" if filters.canton.upper() == c }}>{{ c }}</option>{% endfor %}
       </select>
-      <select name="property_type" title="{{ TIPS.property_type }}" aria-label="Type de bien">
+      <select name="property_type" data-tippy-content="{{ TIPS.property_type }}" aria-label="Type de bien" class="{{ SELECT }}">
         <option value="">Tous les types</option>
         {% for value, label in options.property_types %}<option value="{{ value }}" {{ "selected" if filters.property_type.lower() == value }}>{{ label }}</option>{% endfor %}
       </select>
-      <select name="min_price" title="{{ TIPS.min_price }}" aria-label="Prix minimum">
+      <select name="agency" data-tippy-content="{{ TIPS.agency_filter }}" aria-label="Agence" class="{{ SELECT }}" {{ "disabled" if not agencies }}>
+        <option value="">{{ "Toutes les agences" if agencies else "Aucune agence connue" }}</option>
+        {% for a in agencies %}<option value="{{ a }}" {{ "selected" if filters.agency.lower() == a.lower() }}>{{ a }}</option>{% endfor %}
+      </select>
+      <select name="min_price" data-tippy-content="{{ TIPS.min_price }}" aria-label="Prix minimum" class="{{ SELECT }}">
         <option value="">Prix min</option>
         {% for v in min_price_steps %}<option value="{{ '%d'|format(v) }}" {{ "selected" if filters.min_price == '%d'|format(v) }}>dès {{ "{:,.0f}".format(v).replace(",", "'") }}</option>{% endfor %}
       </select>
-      <select name="max_price" title="{{ TIPS.max_price }}" aria-label="Prix maximum">
+      <select name="max_price" data-tippy-content="{{ TIPS.max_price }}" aria-label="Prix maximum" class="{{ SELECT }}">
         <option value="">Prix max</option>
         {% for v in max_price_steps %}<option value="{{ '%d'|format(v) }}" {{ "selected" if filters.max_price == '%d'|format(v) }}>jusqu'à {{ "{:,.0f}".format(v).replace(",", "'") }}</option>{% endfor %}
       </select>
-      <select name="min_rooms" title="{{ TIPS.min_rooms }}" aria-label="Pièces minimum">
+      <select name="min_rooms" data-tippy-content="{{ TIPS.min_rooms }}" aria-label="Pièces minimum" class="{{ SELECT }}">
         <option value="">Pièces min</option>
         {% for v in room_steps %}<option value="{{ '%g'|format(v) }}" {{ "selected" if filters.min_rooms == '%g'|format(v) }}>{{ '%g'|format(v) }} pièce{{ "s" if v > 1 }} et plus</option>{% endfor %}
       </select>
-      <label class="check" data-tip="{{ TIPS.unprocessed }}"><input type="checkbox" name="unprocessed" value="1" {{ "checked" if filters.unprocessed }}> Non traités</label>
-      <select name="sort" aria-label="Tri" title="{{ TIPS.sort }}">
-        <option value="recent" {{ "selected" if filters.sort == "recent" }}>Plus récents</option>
-        <option value="price_asc" {{ "selected" if filters.sort == "price_asc" }}>Prix croissant</option>
-        <option value="price_desc" {{ "selected" if filters.sort == "price_desc" }}>Prix décroissant</option>
-      </select>
+      <label class="{{ CHECK_LABEL }} h-9" data-tippy-content="{{ TIPS.unprocessed }}"><input type="checkbox" name="unprocessed" value="1" class="{{ CHECKBOX }}" {{ "checked" if filters.unprocessed }}> Non traités</label>
     </div>
   </details>
 </form>
+{{ skeleton_cards(6) }}
 {% include "_property_grid.html" %}
+
+<form id="bulk" class="bulkbar sticky bottom-4 z-30 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent/40 bg-surface p-4 shadow-pop" method="post" action="/properties/bulk" hidden aria-label="Actions sur la sélection">
+  <input type="hidden" name="back" value="{{ qs }}" data-bulk-back>
+  <p class="text-sm font-medium text-fg"><span data-bulk-count class="tabular-nums">0</span> sélectionné(s)</p>
+  {{ button("Annuler la sélection", variant="ghost", size="sm", type="button", attrs="data-bulk-clear") }}
+  <div class="bulk-actions ml-auto flex flex-wrap gap-2">
+    {{ button("Marquer comme traités", variant="primary", size="sm", name="action", value="processed", icon_name="check", tip=TIPS.bulk_processed) }}
+    {{ button("Remettre en non traités", size="sm", name="action", value="unprocessed", tip=TIPS.bulk_unprocessed) }}
+    {{ button("Rafraîchir", size="sm", name="action", value="refresh", icon_name="refresh", tip=TIPS.bulk_refresh, attrs="data-bulk-refresh") }}
+  </div>
+  <p class="bulk-wait basis-full text-xs text-muted" data-bulk-wait hidden>Lecture des fiches en cours… (jusqu'à {{ max_refresh * 2 }} s)</p>
+</form>
+<script src="{{ asset('bulk.js') }}" defer></script>
 {% endblock %}

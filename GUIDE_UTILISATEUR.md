@@ -16,7 +16,7 @@ ne part que lorsque vous cliquez vous-même sur **Envoyer**.
 | Collectes | Historique des collectes et explication des problèmes |
 | Configuration | Choisir sources et cantons, lancer une collecte, importer une page |
 | Prospection | Relire, valider et envoyer les e-mails de contact |
-| Analysis, Chat, User & Account | Pas encore disponibles (« Bientôt disponible ») |
+| Coûts Apify | Dépenses relevées pour les imports Apify |
 
 ---
 
@@ -94,9 +94,13 @@ Vous pouvez relancer une collecte quand vous voulez (par exemple chaque matin) p
 
 ## 4. Les onglets, un par un
 
-La barre de gauche donne accès à toutes les pages. La barre du haut contient une **recherche rapide** (elle
-ouvre la page *Propriétés* filtrée sur le texte saisi) et, à droite, le bouton **Mode clair / Mode sombre** :
-votre choix est retenu par le navigateur.
+La barre du haut donne accès à toutes les pages. Sur un petit écran, elles sont dans le menu ☰ en haut à
+droite. Elle contient aussi :
+
+- une **recherche rapide**, qui ouvre la page *Propriétés* filtrée sur le texte saisi ;
+- le bouton **?**, qui relance la visite guidée ;
+- le bouton **soleil / lune**, qui bascule entre le mode sombre (par défaut) et le mode clair. Votre choix
+  est retenu par le navigateur.
 
 Survolez (ou sélectionnez au clavier) un bouton, un statut, un onglet ou un filtre : une **infobulle**
 explique à quoi il sert.
@@ -116,14 +120,45 @@ prix, titre, localité, pièces, surface et source. 24 biens par page.
 - **Recherche** : un mot du titre, de la ville ou de l'adresse.
 - **Onglets** :
   - *Tous* — tous les biens ;
-  - *Nouveaux* — vus pour la première fois récemment ;
+  - *Nouveaux* — vus lors d'une seule collecte jusqu'ici ;
   - *Modifiés* — prix ou texte changé depuis la dernière collecte ;
   - *Plus disponible* — l'annonce n'a plus été vue depuis 7 jours, ou a été retirée.
-- **Plus de filtres** : ville, canton, type de bien, prix minimum et maximum, pièces minimum, tri (plus récents,
-  prix croissant ou décroissant).
+- **Trier** (à droite des onglets) :
+  - *Vus récemment* ;
+  - *Date d'arrivée* (plus récents ou plus anciens) ;
+  - *Prix* (croissant ou décroissant) ;
+  - *Surface* (croissante ou décroissante).
+
+  Les biens sans prix ou sans surface passent en dernier.
+- **Plus de filtres** : ville, canton, type de bien, prix minimum et maximum, pièces minimum, **agence**.
+  La liste des agences ne contient que celles que les annonces indiquent. Anibis ne les donne pas, les imports
+  Apify oui. Tant qu'aucune agence n'est connue, la liste affiche « Aucune agence connue ».
 - Cochez **Non traités** pour ne voir que les biens que vous n'avez pas encore regardés.
 
 La liste se met à jour toute seule. L'adresse de la page garde les filtres : vous pouvez la mettre en favori.
+
+**Badge bleu « Nouveau · 24 h »** (en bas à gauche de la photo) : le bien a été vu pour la première fois il y a moins de 24 heures. Le vert
+est réservé aux biens *traités*.
+
+**Exporter en CSV** (au-dessus des cartes) : télécharge tous les biens qui correspondent aux filtres
+actuels, toutes les pages comprises (5 000 au plus). Le fichier s'ouvre directement dans Excel : séparateur
+point-virgule, accents conservés. Il a les mêmes colonnes que l'export MASTER ; vos notes n'y figurent pas.
+
+**Sélection multiple** : chaque carte a une case à cocher en haut à droite. « Tout sélectionner (page) »
+coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en bas de l'écran :
+
+- **Marquer comme traités** (ou **Remettre en non traités**) ;
+- **Rafraîchir** : l'application relit tout de suite la fiche de chaque bien sur le site d'origine et met
+  à jour prix, pièces, surface et titre. Un changement de prix apparaît dans l'historique de la fiche.
+  Limites :
+  - Anibis uniquement ;
+  - 20 biens au plus par clic ;
+  - une page par seconde, donc comptez jusqu'à 40 secondes ;
+  - si le site refuse les requêtes, l'opération s'arrête et rien n'est modifié.
+
+  Un résumé s'affiche ensuite en haut de la page.
+
+La sélection ne porte que sur la page affichée : changer de filtre ou de page la vide.
 
 **Petite pastille à côté du prix :**
 
@@ -197,11 +232,14 @@ Cliquez sur une collecte pour voir le détail **par site et par canton**, avec l
 
 Pour lancer une collecte sans rien taper :
 
-1. **Sources** : Anibis, Lookmove. Homegate et ImmoScout24 sont affichés mais grisés : ces sites bloquent les
-   programmes automatiques.
-2. **Cantons** : les six sont cochés par défaut ; décochez ceux dont vous n'avez pas besoin.
-3. **Limites** (volontairement basses, par respect des sites) : pages par site et canton (1 à 5), nombre
-   maximum d'annonces, et pour Anibis le nombre maximum de fiches ouvertes.
+1. **Sources** : Anibis, Lookmove, Homegate et ImmoScout24, toutes cochées par défaut. Homegate et
+   ImmoScout24 bloquent souvent les programmes automatiques. Dans ce cas, la source apparaît en échec dans
+   *Collectes*, et l'application ne cherche pas à contourner le blocage. Le passage par Apify est prévu.
+2. **Cantons** : NE est coché par défaut ; cochez les autres si besoin.
+3. **Limites** (volontairement basses, par respect des sites) :
+   - pages par site et canton : de 1 à 5, 5 par défaut ;
+   - nombre maximum d'annonces : vide par défaut, donc toutes celles des pages lues ;
+   - pour Anibis, le nombre maximum de fiches ouvertes.
 4. **Lancer la collecte** : elle démarre en arrière-plan et vous arrivez sur *Collectes*.
 
 Une seule collecte peut tourner à la fois ; si l'une est en cours, le bouton est désactivé.
@@ -215,9 +253,6 @@ gardées.
 
 Là où se trouvent vos brouillons d'e-mails (voir la section 5).
 
-### Analysis, Chat, User & Account
-
-Pas encore disponibles (« Bientôt disponible »).
 
 ---
 

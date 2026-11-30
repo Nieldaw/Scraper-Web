@@ -23,48 +23,97 @@ def _client():
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
 
 
-# --- Thème --------------------------------------------------------------------------------
+# --- Thème (variables RGB, clair sur :root, sombre sur .dark) ---------------------------
 
 
 def _block(selector: str) -> str:
-    match = re.search(re.escape(selector) + r"\s*\{(.*?)\n\}", CSS, re.S)
+    match = re.search(r"^" + re.escape(selector) + r"\s*\{(.*?)\n\}", CSS, re.S | re.M)
     assert match, selector
     return match.group(1)
 
 
-def test_le_theme_clair_redefinit_toutes_les_couleurs_du_theme_sombre():
-    dark = set(re.findall(r"(--[\w-]+)\s*:", _block(":root")))
-    light = set(re.findall(r"(--[\w-]+)\s*:", _block(':root[data-theme="light"]')))
-    layout_only = {"--radius", "--sidebar-w"}
-    assert dark - layout_only <= light, sorted(dark - layout_only - light)
-    assert "color-scheme: light" in _block(':root[data-theme="light"]')
+def test_les_deux_themes_definissent_les_memes_variables_en_canaux_rgb():
+    light, dark = _block(":root"), _block(".dark")
+    names = lambda block: set(re.findall(r"(--[\w-]+)\s*:", block))  # noqa: E731
+    assert names(light) == names(dark)
+    for token in (
+        "--bg",
+        "--surface",
+        "--surface-2",
+        "--border",
+        "--text",
+        "--text-muted",
+        "--accent",
+        "--accent-hover",
+        "--accent-fg",
+        "--success",
+        "--warning",
+        "--danger",
+    ):
+        assert re.search(re.escape(token) + r":\s*\d+ \d+ \d+;", light), token  # « 61 90 168 »
+    assert "color-scheme: light" in light and "color-scheme: dark" in dark
+    assert "!important" not in re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
 
 
-def test_plus_de_couleur_sombre_codee_en_dur_pour_les_textes_et_fonds_d_etat():
-    for legacy in ("#d4d6d9", "#151d08", "#1d1807", "#1f0c0c", "#0f2414", "#243a1a", "#c4c7cb"):
-        assert legacy not in CSS.split(':root[data-theme="light"]')[1], legacy
+TEMPLATES = {p.name: p.read_text(encoding="utf-8") for p in (WEB / "templates").glob("*.html")}
+ALL_TEMPLATES = "\n".join(TEMPLATES.values())
 
 
-async def test_bouton_theme_et_scripts_dans_chaque_page():
+def test_templates_n_utilisent_que_les_jetons_du_theme():
+    palette = (
+        "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|"
+        "blue|indigo|violet|purple|fuchsia|pink|rose|white|black"
+    )
+    raw_colors = rf"\b(?:bg|text|border|ring|fill|stroke)-(?:{palette})\b"
+    assert not re.findall(raw_colors, ALL_TEMPLATES)
+    assert not re.findall(r"#[0-9a-fA-F]{3,6}\b", ALL_TEMPLATES)  # aucune couleur hexadécimale
+    assert not re.findall(
+        r"[\w:-]+-\[[^\]]+\]", ALL_TEMPLATES
+    )  # aucune valeur arbitraire (p-[13px])
+    assert "transition-all" not in ALL_TEMPLATES
+    assert not re.findall(
+        r"\bfont-(?:bold|extrabold|black)\b", ALL_TEMPLATES
+    )  # 400/500/600 seulement
+    assert "style=" not in ALL_TEMPLATES  # pas de CSS inline
+
+
+async def test_base_theme_polices_tailwind_tippy():
     async with _client() as http:
         html = (await http.get("/analysis")).text  # page sans base de données
-    assert "data-theme-toggle" in html and "Mode clair" in html
-    assert 'localStorage.getItem("immo-theme")' in html.split("</head>")[0]  # avant l'affichage
-    assert "tippy.js@6.3.7/dist/tippy-bundle.umd.min.js" in html  # version figée
-    assert "@popperjs/core@2.11.8" in html
-    assert html.index("popper.min.js") < html.index("tippy-bundle") < html.index("ui.js")
+    head = html.split("</head>")[0]
+    # thème appliqué avant l'affichage, sombre par défaut
+    assert 'localStorage.getItem("theme")' in head
+    assert head.index('localStorage.getItem("theme")') < head.index("cdn.tailwindcss.com")
+    assert '<html lang="fr" class="dark">' in html
+    assert "cdn.tailwindcss.com/3.4.17?plugins=forms" in head and 'darkMode: "class"' in head
+    assert "family=Inter:wght@400;500;600" in head
+    assert "@popperjs/core@2.11.8" in html and "tippy.js@6.3.7/dist/tippy-bundle.umd.min.js" in html
+    assert "shift-away-subtle.css" in head
+    assert "function initTooltips(root)" in html and "htmx.onLoad(initTooltips)" in html
+    assert "data-theme-toggle" in html and 'localStorage.setItem("theme"' in html
+    # fichiers statiques versionnés : un ancien CSS/JS en cache ne masque plus une correction
+    assert re.search(r"/static/style\.css\?v=\d+", head) and re.search(
+        r"/static/ui\.js\?v=\d+", head
+    )
+
+
+async def test_onglets_vides_masques_dans_la_navigation():
+    async with _client() as http:
+        html = (await http.get("/analysis")).text
+    for href in ('href="/analysis"', 'href="/chat"', 'href="/account"'):
+        assert href not in html, href
+    for href in ('href="/properties"', 'href="/settings"', 'href="/prospection"'):
+        assert href in html, href
 
 
 async def test_ui_js_est_servi():
     async with _client() as http:
         resp = await http.get("/static/ui.js")
     assert resp.status_code == 200
-    assert "tippy.delegate" in resp.text and "immo-theme" in resp.text
+    assert "data-toast" in resp.text and "data-fallback" in resp.text
 
 
 # --- Infobulles ---------------------------------------------------------------------------
-
-TEMPLATES = {p.name: p.read_text(encoding="utf-8") for p in (WEB / "templates").glob("*.html")}
 
 
 def test_toutes_les_cles_d_infobulle_utilisees_existent():
@@ -101,9 +150,11 @@ def test_boutons_principaux_ont_une_infobulle():
             assert needle in TEMPLATES[name], (name, needle)
 
 
-def test_les_cartes_utilisent_data_tip_et_plus_title():
-    assert "title=" not in TEMPLATES["_card.html"]
-    assert TEMPLATES["_card.html"].count("data-tip=") == 4
+def test_infobulles_tippy_partout_et_boutons_icone_etiquetes():
+    assert "data-tip=" not in ALL_TEMPLATES  # ancien attribut remplacé par data-tippy-content
+    assert "data-tippy-content" in TEMPLATES["_components.html"]
+    for tag in re.findall(r"<button[^>]*data-theme-toggle[^>]*>", TEMPLATES["base.html"]):
+        assert "aria-label=" in tag
 
 
 # --- Notes --------------------------------------------------------------------------------

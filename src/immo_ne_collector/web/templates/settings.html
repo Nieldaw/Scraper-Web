@@ -1,81 +1,99 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, button, alert, toast, LINK, INPUT, SELECT, CHECKBOX, CHECK_LABEL, LABEL, HINT, CARD, H2 with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Configuration – Immo Collector{% endblock %}
 {% block content %}
-<header class="page-head">
-  <h1>Configuration de la collecte</h1>
-  <p class="muted">Choisissez les sources et les cantons, puis lancez une collecte en arrière-plan.</p>
-</header>
+{{ page_header("Configuration de la collecte", "Choisissez les sources et les cantons, puis lancez une collecte en arrière-plan.") }}
 
 {% if running %}
-<div class="notice notice-warning" role="status">
-  Une collecte est déjà en cours. <a href="/runs">Suivre son avancement</a>. Le lancement est désactivé tant qu'elle n'est pas terminée.
-</div>
+{% call alert("warning") %}Une collecte est déjà en cours. <a class="{{ LINK }}" href="/runs">Suivre son avancement</a>. Le lancement est désactivé tant qu'elle n'est pas terminée.{% endcall %}
 {% endif %}
-{% if error %}
-<div class="notice notice-error" role="alert">{{ error }}</div>
-{% endif %}
+{% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
 
-<form method="post" action="/settings" class="form settings">
-  <fieldset>
-    <legend>Sources</legend>
+<form method="post" action="/settings" class="settings {{ CARD }} space-y-8 p-6">
+  <fieldset class="space-y-3">
+    <legend class="{{ H2 }} mb-3">Sources</legend>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     {% for key, label in enabled_sources.items() %}
-    <label class="check"><input type="checkbox" name="sources" value="{{ key }}" {{ "checked" if key in values.sources }}> {{ label }}</label>
+      <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface-2 p-4">
+        <input class="{{ CHECKBOX }} mt-0.5" type="checkbox" name="sources" value="{{ key }}" {{ "checked" if key in values.sources }}>
+        <span class="space-y-1"><span class="block text-sm font-medium text-fg">{{ label }}</span>
+          {% if source_notes.get(key) %}<span class="block {{ HINT }}">{{ source_notes[key] }}</span>{% endif %}</span>
+      </label>
     {% endfor %}
     {% for key, label in disabled_sources.items() %}
-    <label class="check is-disabled"><input type="checkbox" disabled> {{ label }}</label>
+      <label class="flex items-start gap-3 rounded-lg border border-border p-4 opacity-50 cursor-not-allowed"><input type="checkbox" class="{{ CHECKBOX }} mt-0.5" disabled> <span class="text-sm text-muted">{{ label }}</span></label>
     {% endfor %}
+    </div>
   </fieldset>
 
-  <fieldset>
-    <legend>Cantons</legend>
-    <div class="check-row">
+  <fieldset class="space-y-3">
+    <legend class="{{ H2 }} mb-3">Cantons</legend>
+    <div class="flex flex-wrap gap-x-6 gap-y-3">
       {% for c in cantons %}
-      <label class="check"><input type="checkbox" name="cantons" value="{{ c }}" {{ "checked" if c in values.cantons }}> {{ c }}</label>
+      <label class="{{ CHECK_LABEL }}"><input class="{{ CHECKBOX }}" type="checkbox" name="cantons" value="{{ c }}" {{ "checked" if c in values.cantons }}> {{ c }}</label>
       {% endfor %}
     </div>
   </fieldset>
 
-  <fieldset>
-    <legend>Limites (pour rester raisonnable envers les sites)</legend>
-    <div class="row">
-      <label>Pages par source et canton (1–{{ limits.pages }})
-        <input type="number" name="max_pages" min="1" max="{{ limits.pages }}" value="{{ values.max_pages }}"></label>
-      <label>Annonces max par source (vide = toutes)
-        <input type="number" name="max_listings" min="1" max="{{ limits.listings }}" value="{{ values.max_listings }}"></label>
+  <fieldset class="space-y-4">
+    <legend class="{{ H2 }} mb-3">Limites (pour rester raisonnable envers les sites)</legend>
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div class="space-y-1.5">
+        <label for="max-pages" class="{{ LABEL }}">Pages par source et canton (1–{{ limits.pages }})</label>
+        <input id="max-pages" type="number" name="max_pages" min="1" max="{{ limits.pages }}" value="{{ values.max_pages }}" class="{{ INPUT }} tabular-nums">
+      </div>
+      <div class="space-y-1.5">
+        <label for="max-listings" class="{{ LABEL }}">Annonces max par source</label>
+        <input id="max-listings" type="number" name="max_listings" min="1" max="{{ limits.listings }}" value="{{ values.max_listings }}" placeholder="Toutes" class="{{ INPUT }} tabular-nums">
+        <p class="{{ HINT }}">Vide = toutes (dans la limite des pages).</p>
+      </div>
+      <div class="space-y-1.5">
+        <label for="max-details" class="{{ LABEL }}">Fiches Anibis max (1–{{ limits.details }})</label>
+        <input id="max-details" type="number" name="max_details" min="1" max="{{ limits.details }}" value="{{ values.max_details }}" class="{{ INPUT }} tabular-nums">
+      </div>
     </div>
-    <label class="check"><input type="checkbox" name="enrich_details" {{ "checked" if values.enrich_details }}>
-      Anibis : ouvrir la fiche de chaque annonce (prix, pièces et surface exacts — plus lent, une requête par annonce)</label>
-    <label>Fiches Anibis max (1–{{ limits.details }})
-      <input type="number" name="max_details" min="1" max="{{ limits.details }}" value="{{ values.max_details }}"></label>
-    <p class="muted small">Sans les fiches, les prix Anibis de la page de résultats sont inexacts : ils sont alors marqués « non vérifiés ».</p>
+    <label class="{{ CHECK_LABEL }} items-start"><input type="checkbox" name="enrich_details" class="{{ CHECKBOX }} mt-0.5" {{ "checked" if values.enrich_details }}>
+      <span>Anibis : ouvrir la fiche de chaque annonce (prix, pièces et surface exacts — plus lent, une requête par annonce)</span></label>
+    <p class="{{ HINT }}">Sans les fiches, les prix Anibis de la page de résultats sont inexacts : ils sont alors marqués « non vérifiés ».</p>
   </fieldset>
 
-  <button type="submit" {{ "disabled" if running }} data-tip="{{ TIPS.btn_launch }}">{{ icon("clock") }}Lancer la collecte</button>
+  <div class="flex justify-end border-t border-border pt-6">
+    {{ button("Lancer la collecte", variant="primary", icon_name="play", tip=TIPS.btn_launch, disabled=running) }}
+  </div>
 </form>
 
-<section class="settings" id="import-html">
-  <h2>Importer une page HTML</h2>
-  <p class="muted">Pour un site que la collecte automatique ne peut pas lire (Homegate, ImmoScout24…) :
-    ouvrez la page de résultats dans votre navigateur, affichez les annonces, enregistrez la page
-    (<kbd>Ctrl</kbd>+<kbd>S</kbd>) puis envoyez le fichier ici.</p>
-  {% if import_error %}<div class="notice notice-error" role="alert">{{ import_error }}</div>{% endif %}
+<section class="settings {{ CARD }} space-y-6 p-6" id="import-html">
+  <div class="space-y-1">
+    <h2 class="{{ H2 }}">Importer une page HTML</h2>
+    <p class="max-w-3xl text-sm leading-relaxed text-muted">Pour un site que la collecte automatique ne peut pas lire (Homegate, ImmoScout24…) :
+      ouvrez la page de résultats dans votre navigateur, affichez les annonces, enregistrez la page
+      (<kbd class="rounded-md border border-border bg-surface-2 px-1 text-xs">Ctrl</kbd>+<kbd class="rounded-md border border-border bg-surface-2 px-1 text-xs">S</kbd>) puis envoyez le fichier ici.</p>
+  </div>
+  {% if import_error %}{% call alert("danger") %}{{ import_error }}{% endcall %}{% endif %}
   {% if import_result %}
-  <div class="notice notice-success" role="status">
+  {% call alert("success") %}
     {{ import_result.detected }} annonce(s) détectée(s), {{ import_result.kept }} conservée(s) après filtre vente/canton :
     {{ import_result.created }} nouvelle(s), {{ import_result.updated }} mise(s) à jour, {{ import_result.unchanged }} inchangée(s).
-    <a href="/properties">Voir les biens</a>
-  </div>
+    <a class="{{ LINK }}" href="/properties">Voir les biens</a>
+  {% endcall %}
   {% endif %}
-  <form method="post" action="/settings/import" enctype="multipart/form-data" class="form">
-    <div class="row">
-      <label>Source
-        <select name="source">{% for key, label in import_sources.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
-      <label>Canton
-        <select name="canton"><option value="all">Toute la Romandie</option>{% for c in cantons %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
+  <form method="post" action="/settings/import" enctype="multipart/form-data" class="space-y-6">
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div class="space-y-1.5">
+        <label for="import-source" class="{{ LABEL }}">Source</label>
+        <select id="import-source" name="source" class="{{ SELECT }}">{% for key, label in import_sources.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      </div>
+      <div class="space-y-1.5">
+        <label for="import-canton" class="{{ LABEL }}">Canton</label>
+        <select id="import-canton" name="canton" class="{{ SELECT }}"><option value="all">Toute la Romandie</option>{% for c in cantons %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+      </div>
+      <div class="space-y-1.5">
+        <label for="import-file" class="{{ LABEL }}">Fichier HTML</label>
+        <input id="import-file" type="file" name="html_file" accept=".html,.htm,text/html" required class="block w-full text-sm text-muted file:mr-3 file:h-9 file:rounded-lg file:border file:border-border file:bg-surface-2 file:px-4 file:text-sm file:font-medium file:text-fg hover:file:border-accent/50">
+      </div>
     </div>
-    <label>Fichier HTML <input type="file" name="html_file" accept=".html,.htm,text/html" required></label>
-    <button type="submit" data-tip="{{ TIPS.btn_upload }}">{{ icon("clock") }}Uploader une page HTML</button>
+    <div class="flex justify-end">{{ button("Uploader une page HTML", icon_name="upload", tip=TIPS.btn_upload) }}</div>
   </form>
 </section>
 {% endblock %}

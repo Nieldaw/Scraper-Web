@@ -234,10 +234,15 @@ async def test_price_status_visible_in_api_and_cards(client):
 
 
 @pytest.mark.db
-async def test_settings_default_to_all_romandie_cantons(client):
+async def test_settings_defaults_ne_toutes_sources_5_pages(client):
     page = (await client.get("/settings")).text
-    for canton in ("GE", "VD", "NE", "JU", "FR", "VS"):
-        assert f'value="{canton}" checked' in page, canton
+    assert 'value="NE" checked' in page
+    for canton in ("GE", "VD", "JU", "FR", "VS"):
+        assert f'value="{canton}" checked' not in page, canton
+    for source in ("anibis", "lookmove", "homegate", "immoscout"):
+        assert f'name="sources" value="{source}" checked' in page, source
+    assert 'name="max_pages" min="1" max="5" value="5"' in page
+    assert 'name="max_listings" min="1" max="500" value=""' in page
 
 
 @pytest.mark.db

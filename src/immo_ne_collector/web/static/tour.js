@@ -1,6 +1,6 @@
 /* Visite guidée (Driver.js). Se lance une seule fois par navigateur ; rejouable via « Visite guidée ».
  *
- * Parcours : barre latérale -> recherche -> (page Propriétés) filtres -> bouton « Nouveau mandat ».
+ * Parcours : barre de navigation -> recherche -> (page Propriétés) filtres -> bouton « Nouveau mandat ».
  * Depuis une autre page que Propriétés, le tour s'arrête sur le lien « Propriétés » puis continue
  * sur cette page. L'état (terminé / en cours) est gardé en localStorage / sessionStorage.
  */
@@ -35,7 +35,7 @@
       popover: {
         title: "Navigation",
         description: "Passez d'une page à l'autre : tableau de bord, propriétés, mandats, historique des collectes et configuration.",
-        side: "right", align: "start"
+        side: "bottom", align: "start"
       }
     },
     search: {
@@ -80,7 +80,7 @@
         popover: {
           title: "Les propriétés",
           description: "C'est ici que vous consultez les biens collectés. Cliquez sur « Suivant » pour l'ouvrir et découvrir les filtres.",
-          side: "right", align: "start",
+          side: "bottom", align: "start",
           nextBtnText: "Ouvrir Propriétés",
           onNextClick: function () {
             navigating = true;
@@ -91,7 +91,7 @@
       };
       list = [STEPS.sidebar, STEPS.search, toProperties];
     }
-    // Ignore les étapes dont la cible est absente ou hors écran (ex. barre latérale repliée sur mobile).
+    // Ignore les étapes dont la cible est absente ou hors écran (ex. navigation repliée sur mobile).
     return list.filter(function (step) { return visible(step.element); });
   }
 

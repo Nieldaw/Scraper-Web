@@ -31,7 +31,9 @@
         maxZoom: 18,
         attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>"
       }).addTo(map);
-      L.circle([lat, lon], { radius: 600, color: "#c8f53c", fillOpacity: 0.15 }).addTo(map);
+      // Couleur d'accent du thème (variables RGB de style.css).
+      var rgb = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().split(/\s+/).join(",");
+      L.circle([lat, lon], { radius: 600, color: "rgb(" + rgb + ")", weight: 1.5, fillOpacity: 0.12 }).addTo(map);
     }
     if (el.dataset.lat && el.dataset.lon) {  // coordonnées déjà connues (geo.admin.ch)
       return show(parseFloat(el.dataset.lat), parseFloat(el.dataset.lon));

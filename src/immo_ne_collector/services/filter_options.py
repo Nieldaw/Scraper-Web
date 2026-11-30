@@ -7,12 +7,13 @@ Les types de bien proposés sont fixes (valeurs normalisées par ``normalize_pro
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from immo_ne_collector.models import Property
+from immo_ne_collector.services.property_queries import list_agencies
 from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 # (valeur stockée en base, libellé affiché)
@@ -81,6 +82,7 @@ class FilterOptions:
     price: SliderBounds
     rooms: SliderBounds
     area: SliderBounds
+    agencies: list[str] = field(default_factory=list)
 
 
 async def list_cities(session: AsyncSession) -> list[str]:
@@ -120,6 +122,7 @@ async def load_filter_options(session: AsyncSession) -> FilterOptions:
         price=_nice_bounds(0, row[1], 10_000, DEFAULT_PRICE),
         rooms=_nice_bounds(row[2], row[3], 0.5, DEFAULT_ROOMS, floor_at=1),
         area=_nice_bounds(0, row[5], 5, DEFAULT_AREA),
+        agencies=await list_agencies(session),
     )
 
 

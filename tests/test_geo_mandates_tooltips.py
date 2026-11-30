@@ -123,4 +123,4 @@ async def test_mandate_prefill_preview_and_wording():
         assert 'data-count="0"' in none
         grid = (await client.get("/properties")).text
         assert "Plus disponible" in grid and "Inactifs" not in grid
-        assert 'data-tip="Plus vus sur le site depuis 7 jours' in grid
+        assert 'data-tippy-content="Plus vus sur le site depuis 7 jours' in grid

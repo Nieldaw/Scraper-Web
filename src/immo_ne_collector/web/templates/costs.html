@@ -1,54 +1,44 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, stat, section, table, empty_state, CODE, TR, TD with context %}
 {% block title %}Coûts Apify – Immo Collector{% endblock %}
 {% block content %}
 {% set cur = overview.current %}
-<header class="page-head">
-  <h1>Coûts Apify</h1>
-  <p class="muted">Dépenses relevées dans la table <code>apify_usage</code> (alimentée par vos scripts). Montants en dollars US.</p>
-</header>
+{{ page_header("Coûts Apify", "Dépenses relevées dans la table apify_usage (alimentée par vos scripts). Montants en dollars US.") }}
 
-<div class="costs">
-<section class="stats">
-  <div class="stat"><span class="stat-n">{{ usd(cur.total_cost) }}</span><span>Dépensé en {{ cur.label }}</span></div>
-  <div class="stat"><span class="stat-n">{{ cur.requests }}</span><span>Requête{{ "s" if cur.requests != 1 }} ce mois-ci</span></div>
-  <div class="stat"><span class="stat-n">{{ cur.failed }}</span><span>En échec ce mois-ci</span></div>
-  <div class="stat"><span class="stat-n">{{ usd(overview.all_time_cost) }}</span><span>Total depuis le début ({{ overview.all_time_requests }} requête{{ "s" if overview.all_time_requests != 1 }})</span></div>
+<section class="stats grid grid-cols-2 gap-6 lg:grid-cols-4">
+  {{ stat(usd(cur.total_cost), "Dépensé en " ~ cur.label) }}
+  {{ stat(cur.requests, "Requête" ~ ("s" if cur.requests != 1 else "") ~ " ce mois-ci") }}
+  {{ stat(cur.failed, "En échec ce mois-ci") }}
+  {{ stat(usd(overview.all_time_cost), "Total depuis le début (" ~ overview.all_time_requests ~ " requête" ~ ("s" if overview.all_time_requests != 1 else "") ~ ")") }}
 </section>
 
 {% if overview.all_time_requests == 0 %}
-<p class="empty">Aucun appel Apify enregistré pour le moment. Les lignes apparaîtront ici dès que vos scripts écriront dans <code>apify_usage</code>.</p>
+{% call empty_state("Aucun appel Apify enregistré pour le moment.", "chart") %}Les lignes apparaîtront ici dès que vos scripts écriront dans <code class="{{ CODE }}">apify_usage</code>.{% endcall %}
 {% else %}
-<h2>Par mois</h2>
-<table>
-  <thead><tr><th>Mois</th><th>Coût</th><th>Requêtes</th><th>En échec</th></tr></thead>
-  <tbody>
+{% call section("Par mois") %}
+{% call table(["Mois", "Coût", "Requêtes", "En échec"]) %}
   {% for m in overview.history %}
-    <tr><td>{{ m.label }}</td><td>{{ usd(m.total_cost) }}</td><td>{{ m.requests }}</td><td>{{ m.failed }}</td></tr>
+  <tr class="{{ TR }}"><td class="{{ TD }}">{{ m.label }}</td><td class="{{ TD }} tabular-nums">{{ usd(m.total_cost) }}</td><td class="{{ TD }} tabular-nums">{{ m.requests }}</td><td class="{{ TD }} tabular-nums">{{ m.failed }}</td></tr>
   {% endfor %}
-  </tbody>
-</table>
+{% endcall %}
+{% endcall %}
 
-<h2>Par acteur ({{ cur.label }})</h2>
+{% call section("Par acteur (" ~ cur.label ~ ")") %}
 {% if overview.by_actor %}
-<table>
-  <thead><tr><th>Acteur</th><th>Coût</th><th>Requêtes</th></tr></thead>
-  <tbody>
+{% call table(["Acteur", "Coût", "Requêtes"]) %}
   {% for a in overview.by_actor %}
-    <tr><td>{{ a.actor_id }}</td><td>{{ usd(a.total_cost) }}</td><td>{{ a.requests }}</td></tr>
+  <tr class="{{ TR }}"><td class="{{ TD }}">{{ a.actor_id }}</td><td class="{{ TD }} tabular-nums">{{ usd(a.total_cost) }}</td><td class="{{ TD }} tabular-nums">{{ a.requests }}</td></tr>
   {% endfor %}
-  </tbody>
-</table>
-{% else %}<p class="muted">Aucun appel ce mois-ci.</p>{% endif %}
+{% endcall %}
+{% else %}<p class="text-sm text-muted">Aucun appel ce mois-ci.</p>{% endif %}
+{% endcall %}
 
-<h2>Derniers appels</h2>
-<table>
-  <thead><tr><th>Date</th><th>Acteur</th><th>Statut</th><th>Coût</th></tr></thead>
-  <tbody>
+{% call section("Derniers appels") %}
+{% call table(["Date", "Acteur", "Statut", "Coût"]) %}
   {% for u in overview.recent %}
-    <tr><td>{{ u.date.astimezone(tz).strftime("%d.%m.%Y %H:%M") }}</td><td>{{ u.actor_id }}</td><td>{{ u.status }}</td><td>{{ usd(u.cost) }}</td></tr>
+  <tr class="{{ TR }}"><td class="{{ TD }} tabular-nums">{{ u.date.astimezone(tz).strftime("%d.%m.%Y %H:%M") }}</td><td class="{{ TD }}">{{ u.actor_id }}</td><td class="{{ TD }}">{{ u.status }}</td><td class="{{ TD }} tabular-nums">{{ usd(u.cost) }}</td></tr>
   {% endfor %}
-  </tbody>
-</table>
+{% endcall %}
+{% endcall %}
 {% endif %}
-</div>
 {% endblock %}

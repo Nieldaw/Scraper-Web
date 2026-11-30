@@ -1,17 +1,23 @@
-<div id="results">
-  <p class="muted">{{ total }} bien{{ "s" if total != 1 }}</p>
+{% from "_components.html" import property_card, button, empty_state, CHECKBOX, CHECK_LABEL, FOCUS, TRANS, CARD with context %}
+{% from "_icons.html" import icon %}
+<div id="results" class="space-y-6">
+  <div class="results-bar flex flex-wrap items-center gap-x-6 gap-y-3">
+    <p class="text-sm text-muted tabular-nums">{{ total }} bien{{ "s" if total != 1 }}</p>
+    {% if items %}<label class="select-page {{ CHECK_LABEL }} text-muted" data-tippy-content="{{ TIPS.select_page }}"><input type="checkbox" data-select-page class="{{ CHECKBOX }}"> Tout sélectionner (page)</label>{% endif %}
+    {{ button("Exporter en CSV", href="/properties/export.csv" ~ ("?" ~ qs if qs else ""), icon_name="download", size="sm", tip=TIPS.btn_export, attrs="download", cls="export-btn ml-auto") }}
+  </div>
   {% if items %}
-  <div class="grid">
-    {% for p in items %}{% include "_card.html" %}{% endfor %}
+  <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+    {% for p in items %}{{ property_card(p, selectable=True) }}{% endfor %}
   </div>
   {% else %}
-  <p class="empty">Aucun bien ne correspond à ces critères.</p>
+  {{ empty_state("Aucun bien ne correspond à ces critères.", "search", "Effacer les filtres", "/properties") }}
   {% endif %}
   {% if pages > 1 %}
-  <nav class="pager">
-    {% if page > 1 %}<a href="/properties?{{ qs }}&page={{ page - 1 }}" hx-get="/properties?{{ qs }}&page={{ page - 1 }}" hx-target="#results" hx-swap="outerHTML">← Précédent</a>{% endif %}
-    <span>Page {{ page }} / {{ pages }}</span>
-    {% if page < pages %}<a href="/properties?{{ qs }}&page={{ page + 1 }}" hx-get="/properties?{{ qs }}&page={{ page + 1 }}" hx-target="#results" hx-swap="outerHTML">Suivant →</a>{% endif %}
+  <nav class="pager flex items-center justify-center gap-3" aria-label="Pagination">
+    {% if page > 1 %}{{ button("Précédent", href="/properties?" ~ qs ~ "&page=" ~ (page - 1), icon_name="chevron-left", size="sm", attrs='hx-get="/properties?' ~ qs ~ '&page=' ~ (page - 1) ~ '" hx-target="#results" hx-swap="outerHTML"') }}{% endif %}
+    <span class="text-sm text-muted tabular-nums">Page {{ page }} / {{ pages }}</span>
+    {% if page < pages %}{{ button("Suivant", href="/properties?" ~ qs ~ "&page=" ~ (page + 1), icon_name="chevron-right", size="sm", attrs='hx-get="/properties?' ~ qs ~ '&page=' ~ (page + 1) ~ '" hx-target="#results" hx-swap="outerHTML"') }}{% endif %}
   </nav>
   {% endif %}
 </div>

@@ -72,7 +72,7 @@ SENT_ID = uuid.uuid4()
 async def test_liste_affiche_texte_bien_et_boutons_selon_le_statut(client):
     http, _ = client
     html = unescape((await http.get("/prospection")).text)
-    assert "Villa à Bevaix" in html and "2022 Bevaix" in html and "CHF 1'250'000" in html
+    assert "Villa à Bevaix" in html and "2022 Bevaix" in html and "1'250'000 CHF" in html
     assert "Votre bien m'intéresse." in html
     # brouillon : Valider + Marquer comme envoyé ; validé : Remettre en brouillon + envoyé ; envoyé : rien
     assert html.count("Marquer comme envoyé") == 2

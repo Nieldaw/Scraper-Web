@@ -57,7 +57,7 @@ def test_validate_request_normalizes_values():
     ("override", "fragment"),
     [
         ({"sources": []}, "au moins une source"),
-        ({"sources": ["homegate"]}, "non disponible"),
+        ({"sources": ["zillow"]}, "non disponible"),
         ({"sources": ["x; rm -rf /"]}, "non disponible"),
         ({"cantons": []}, "au moins un canton"),
         ({"cantons": ["XX"]}, "Canton inconnu"),
@@ -142,8 +142,13 @@ def test_build_source_detail_and_status():
 async def test_settings_form_renders(client):
     r = await client.get("/settings")
     assert r.status_code == 200
-    for expected in ("Anibis", "Lookmove", "Lancer la collecte", 'value="NE"', "désactivé"):
+    expected_texts = ("Anibis", "Lookmove", "Homegate", "ImmoScout24", "Lancer la collecte")
+    for expected in (*expected_texts, 'value="NE"'):
         assert expected in r.text
+    # Homegate / ImmoScout24 activables (plus de case grisée) ; Apify prévu plus tard.
+    assert 'name="sources" value="homegate" checked' in r.text
+    assert 'name="sources" value="immoscout" checked' in r.text
+    assert "disabled>" not in r.text.split('action="/settings"')[1].split("</form>")[0]
 
 
 @pytest.mark.db
@@ -340,6 +345,6 @@ async def test_runs_page_hides_persistence_rows_nested_in_a_job(client):
         )
         await session.commit()
     page = (await client.get("/runs")).text
-    assert page.count('class="run"') == 2  # job + run indépendant ; la ligne imbriquée est masquée
+    assert page.count('class="run ') == 2  # job + run indépendant ; la ligne imbriquée est masquée
     assert "Avertissements" in page
     assert "Avertissements" in (await client.get("/")).text  # tableau de bord : même logique

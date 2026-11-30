@@ -1,5 +1,6 @@
 """Page /costs : synthèse des coûts Apify (lecture seule de la table apify_usage)."""
 
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -82,7 +83,7 @@ async def test_page_costs_rendue(monkeypatch, empty):
         assert "Aucun appel Apify enregistré" in html
     else:
         assert "3.50 $" in html and "Dépensé en 11.2026" in html
-        assert "4</span><span>Requêtes ce mois-ci" in html
+        assert re.search(r">4</span>\s*<span[^>]*>Requêtes ce mois-ci", html)
         assert "u/a" in html and "SUCCEEDED" in html
 
 

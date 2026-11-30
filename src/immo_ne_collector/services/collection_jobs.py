@@ -21,12 +21,22 @@ from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 ROOT = Path(__file__).resolve().parents[3]
 LOG_DIR = ROOT / "data" / "logs"
 
-# Sources activables depuis l'interface. Homegate/ImmoScout restent désactivées (anti-bot).
-ENABLED_SOURCES: dict[str, str] = {"anibis": "Anibis", "lookmove": "Lookmove"}
-DISABLED_SOURCES: dict[str, str] = {
-    "homegate": "Homegate — désactivé (protection anti-bot, HTML en cache uniquement)",
-    "immoscout": "ImmoScout24 — désactivé (protection anti-bot, HTML en cache uniquement)",
+# Sources activables depuis l'interface. Homegate/ImmoScout24 : accès direct souvent bloqué par
+# leur protection anti-bot ; la collecte s'arrête alors proprement (source en échec). Apify à venir.
+ENABLED_SOURCES: dict[str, str] = {
+    "anibis": "Anibis",
+    "lookmove": "Lookmove",
+    "homegate": "Homegate",
+    "immoscout": "ImmoScout24",
 }
+# Notes affichées sous le nom de la source dans la page Configuration.
+SOURCE_NOTES: dict[str, str] = {
+    "homegate": "Accès direct souvent bloqué (protection anti-bot) : la source est alors signalée "
+    "en échec, sans contournement. Passage par Apify prévu.",
+    "immoscout": "Accès direct souvent bloqué (protection anti-bot) : la source est alors signalée "
+    "en échec, sans contournement. Passage par Apify prévu.",
+}
+DISABLED_SOURCES: dict[str, str] = {}
 MAX_PAGES_UI = 5
 MAX_LISTINGS_UI = 500
 MAX_DETAILS_UI = 100

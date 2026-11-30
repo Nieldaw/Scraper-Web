@@ -1,75 +1,79 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, button, badge, alert, toast, empty_state, CARD, LINK, HINT, H2, TRANS, FOCUS, RUN_TONES with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Collectes – Immo Collector{% endblock %}
 {% block content %}
-<header class="page-head split">
-  <div>
-    <h1>Collectes</h1>
-    <p class="muted">Historique des exécutions, avec le détail des avertissements et erreurs par source.</p>
-  </div>
-  <a class="btn" href="/settings" data-tip="{{ TIPS.btn_new_run }}">{{ icon("plus") }}Nouvelle collecte</a>
-</header>
+{% set RUN_LABELS = {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"} %}
+{% set SRC_LABELS = {"PASS":"OK","WARNING":"Avertissement","FAIL":"Échec"} %}
+{% call page_header("Collectes", "Historique des exécutions, avec le détail des avertissements et erreurs par source.") %}
+  {{ button("Nouvelle collecte", variant="primary", href="/settings", icon_name="plus", tip=TIPS.btn_new_run) }}
+{% endcall %}
 
 {% if launched %}
-<div class="notice notice-success" role="status">Collecte lancée en arrière-plan. Cette page se met à jour toute seule pendant l'exécution.</div>
+{% call toast("success") %}Collecte lancée en arrière-plan. Cette page se met à jour toute seule pendant l'exécution.{% endcall %}
 {% endif %}
 
-<div id="runs-list" {% if is_running %}hx-get="/runs" hx-trigger="every 4s" hx-select="#runs-list" hx-swap="outerHTML"{% endif %}>
+<div id="runs-list" class="space-y-4" {% if is_running %}hx-get="/runs" hx-trigger="every 4s" hx-select="#runs-list" hx-swap="outerHTML"{% endif %}>
 {% for r in rows %}
   {% set run = r.run %}
-  <details class="run" {{ "open" if loop.first or run.status in ("FAILED", "PARTIAL") and loop.index <= 3 }}>
-    <summary>
-      <span class="status status-{{ run.status | lower }}" data-tip="{{ TIPS.get('run_' ~ run.status, '') }}">{{ {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"}.get(run.status, run.status) }}</span>
-      <span class="run-when">{{ run.started_at.strftime("%d.%m.%Y %H:%M") }}</span>
-      <span class="muted">{% if r.stats.cantons %}{{ r.stats.cantons | join(", ") }} · {{ r.stats.sources | join(", ") }}{% endif %}</span>
-      <span class="run-counts muted">
+  <details class="run group {{ CARD }}" {{ "open" if loop.first or run.status in ("FAILED", "PARTIAL") and loop.index <= 3 }}>
+    <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-5 py-4 hover:bg-surface-2 {{ TRANS }} {{ FOCUS }}">
+      <span class="status status-{{ run.status | lower }}">{{ badge(RUN_LABELS.get(run.status, run.status), RUN_TONES.get(run.status, "neutral"), TIPS.get('run_' ~ run.status)) }}</span>
+      <span class="run-when text-sm font-medium tabular-nums text-fg">{{ run.started_at.strftime("%d.%m.%Y %H:%M") }}</span>
+      <span class="text-sm text-muted">{% if r.stats.cantons %}{{ r.stats.cantons | join(", ") }} · {{ r.stats.sources | join(", ") }}{% endif %}</span>
+      <span class="run-counts text-xs text-muted tabular-nums">
         {% if r.stats.collected is defined %}{{ r.stats.collected }} collectées · {{ r.stats.created }} nouvelles · {{ r.stats.updated }} mises à jour{% endif %}
         {% if r.duration %} · {{ r.duration }}{% endif %}
       </span>
-      {% if r.errors %}<span class="count count-error">{{ r.errors }} erreur{{ "s" if r.errors > 1 }}</span>{% endif %}
-      {% if r.warnings %}<span class="count count-warning">{{ r.warnings }} avertissement{{ "s" if r.warnings > 1 }}</span>{% endif %}
+      <span class="ml-auto flex items-center gap-2">
+        {% if r.errors %}<span class="count count-error">{{ badge(r.errors ~ " erreur" ~ ("s" if r.errors > 1 else ""), "danger") }}</span>{% endif %}
+        {% if r.warnings %}<span class="count count-warning">{{ badge(r.warnings ~ " avertissement" ~ ("s" if r.warnings > 1 else ""), "warning") }}</span>{% endif %}
+        <span class="text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none">{{ icon("chevron-down") }}</span>
+      </span>
     </summary>
 
-    <div class="run-body">
+    <div class="run-body space-y-4 border-t border-border p-5">
       {% if run.error %}
-      <div class="notice notice-error"><strong>La collecte a échoué.</strong><pre>{{ run.error }}</pre></div>
+      {% call alert("danger", "La collecte a échoué.") %}<pre class="whitespace-pre-wrap break-words text-xs">{{ run.error }}</pre>{% endcall %}
       {% endif %}
 
       {% if r.stats.details %}
         {% for d in r.stats.details %}
-        <section class="src src-{{ d.status | lower }}">
-          <h3>{{ source_labels.get(d.source, d.source) }} · {{ d.canton }}
-            <span class="status status-{{ d.status | lower }}" data-tip="{{ TIPS.get('src_' ~ d.status, '') }}" tabindex="0">{{ {"PASS":"OK","WARNING":"Avertissement","FAIL":"Échec"}.get(d.status, d.status) }}</span></h3>
-          <p class="muted small">
+        <section class="src src-{{ d.status | lower }} space-y-3 rounded-lg border border-border bg-surface-2 p-4">
+          <h3 class="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">{{ source_labels.get(d.source, d.source) }} · {{ d.canton }}
+            <span class="status status-{{ d.status | lower }}">{{ badge(SRC_LABELS.get(d.status, d.status), RUN_TONES.get(d.status, "neutral"), TIPS.get('src_' ~ d.status)) }}</span></h3>
+          <p class="{{ HINT }} tabular-nums">
             pages {{ d.pages_fetched }}/{{ d.pages_requested }} (cache : {{ d.pages_from_cache }}) ·
             {{ d.detected }} détectées · {{ d.kept }} dans le canton · {{ d.collected }} collectées
             ({{ d.created }} nouvelles, {{ d.updated }} mises à jour, {{ d.unchanged }} inchangées)
           </p>
           {% for issue in d.issues %}
-          <div class="issue issue-{{ issue.level }}">
-            <strong>{{ "Erreur" if issue.level == "error" else "Avertissement" }} :</strong> {{ issue.message }}
-            {% if issue.hint %}<div class="hint">→ {{ issue.hint }}</div>{% endif %}
-          </div>
+          {% call alert("danger" if issue.level == "error" else "warning", "Erreur" if issue.level == "error" else "Avertissement", cls="issue issue-" ~ issue.level) %}
+            <p>{{ issue.message }}</p>
+            {% if issue.hint %}<p class="hint text-muted">{{ issue.hint }}</p>{% endif %}
+          {% endcall %}
           {% endfor %}
           {% if d.notes %}
-          <details class="notes"><summary>Détails techniques ({{ d.notes | length }})</summary>
-            <ul>{% for n in d.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+          <details class="notes">
+            <summary class="cursor-pointer text-xs font-medium text-muted hover:text-fg {{ TRANS }}">Détails techniques ({{ d.notes | length }})</summary>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">{% for n in d.notes %}<li>{{ n }}</li>{% endfor %}</ul>
           </details>
           {% endif %}
         </section>
         {% endfor %}
       {% elif r.stats.errors %}
-        <div class="notice notice-warning"><strong>Détails limités</strong> (collecte antérieure au suivi détaillé) :
-          <ul>{% for e in r.stats.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+        {% call alert("warning", "Détails limités (collecte antérieure au suivi détaillé)") %}
+          <ul class="list-disc space-y-1 pl-5">{% for e in r.stats.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% endcall %}
       {% elif run.status == "RUNNING" %}
-        <p class="muted">Collecte en cours — les résultats apparaîtront ici à la fin.</p>
+        <p class="text-sm text-muted">Collecte en cours — les résultats apparaîtront ici à la fin.</p>
       {% elif not run.error %}
-        <p class="muted">Aucun détail enregistré pour cette collecte.</p>
+        <p class="text-sm text-muted">Aucun détail enregistré pour cette collecte.</p>
       {% endif %}
     </div>
   </details>
 {% else %}
-  <p class="empty">Aucune collecte pour l'instant. <a href="/settings">Lancez-en une.</a></p>
+  {{ empty_state("Aucune collecte pour l'instant.", "clock", "Lancer une collecte", "/settings") }}
 {% endfor %}
 </div>
 {% endblock %}

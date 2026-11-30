@@ -33,7 +33,12 @@ services/email_sending.py    envoi SMTP d'un brouillon validé (bouton « Envoye
 services/apify_import.py     items Apify → source_listings (même chaîne que les scrapers)
 api/routes.py                API JSON
 web/routes.py + templates/   interface HTML (pages, fiches, prospection)
-web/static/ui.js             thème clair/sombre + infobulles Tippy.js
+web/templates/base.html      mise en page, config Tailwind, thème clair/sombre, infobulles Tippy.js
+web/templates/_components.html macros d'interface (bouton, badge, carte d'annonce, tableau, toast…)
+web/static/style.css         variables du thème (RGB) + composants hors Tailwind (curseurs, galerie…)
+web/static/ui.js             toasts, photos introuvables
+web/static/bulk.js           sélection multiple de la page Propriétés (barre d'action)
+services/property_refresh.py « Rafraîchir » : relecture des fiches Anibis de biens choisis
 ```
 
 ### Fichiers qui comptent
@@ -353,6 +358,17 @@ Tests automatisés associés : `pytest tests -k mandate -q`.
 3. Avec clé : `--limit 1 --sender-name "Test" --sender-agency "Test SA"` → un brouillon *Brouillon*,
    première ligne `Objet : …`, aucune marque `[Votre …]`, aucun fait absent de l'annonce.
 
+### Prospection : faux brouillons (aperçu sans clé API)
+
+`python3 scripts/seed_mock_drafts.py` insère 3 brouillons écrits à la main, un par statut :
+
+- *Brouillon* : il contient des marques `[Votre nom]`, l'avertissement s'affiche ;
+- *Validé* ;
+- *Envoyé* : destinataire `contact@agence-exemple.example`.
+
+Ils sont rattachés à 3 biens réels. Leurs identifiants sont fixes : relancer le script les remplace.
+`--delete` les supprime sans toucher aux vrais brouillons. Aucun appel à l'API Anthropic, aucun envoi.
+
 ### E-mails : envoi (sans rien envoyer pour de vrai)
 
 Lancez un faux serveur SMTP qui capture les messages, par exemple Mailpit :
@@ -425,7 +441,8 @@ Exemple : une source `monsite`.
    dictionnaires `scraper_cls_by_source` et `parse_error_cls_by_source` (≈ ligne 495), ainsi qu'aux éventuels
    cas particuliers par source plus bas dans `_run_canton`.
 5. **Interface** — `services/collection_jobs.py` : `ENABLED_SOURCES` pour la rendre cochable dans
-   *Configuration* (ou `DISABLED_SOURCES` pour l'afficher grisée).
+   *Configuration*, avec une note éventuelle dans `SOURCE_NOTES` (ou `DISABLED_SOURCES` pour l'afficher
+   grisée).
 6. **Filtrage strict** — vérifier que le canton est détecté (`infer_detected_canton`) et que les annonces hors
    canton ou hors vente sont rejetées. Lancer ensuite l'audit :
    ```bash
@@ -440,22 +457,67 @@ Si une source bloque (403/429), on la désactive et on le documente.
 
 ---
 
-## 10. Interface : thème et infobulles
+## 10. Interface : design, thème et infobulles
 
-- **Thème** : sombre par défaut ; `<html data-theme="light">` active le thème clair. Toutes les couleurs
-  passent par les variables CSS de `:root` (début de `style.css`), redéfinies sous
-  `:root[data-theme="light"]`. **N'écrivez pas de couleur en dur** pour un texte ou un fond d'état :
-  ajoutez un jeton dans les deux blocs (`tests/test_ui_theme_tooltips_notes.py` vérifie que le thème clair
-  redéfinit chaque jeton). `--accent` sert de fond ; pour du texte vert, utilisez `--accent-text`.
-  Le choix est stocké dans `localStorage["immo-theme"]` et appliqué par un petit script en tête de
-  `base.html`, avant l'affichage.
-- **Infobulles** : ajoutez `data-tip="{{ TIPS.ma_cle }}"` (texte dans `TOOLTIPS`,
-  `services/property_queries.py`) à n'importe quel élément ; ajoutez `tabindex="0"` s'il n'est pas déjà
-  focalisable (span, dt). `ui.js` délègue Tippy.js (6.3.7, Popper 2.11.8, unpkg) sur `<body>` : le contenu
-  chargé par HTMX est couvert sans réinitialisation. Hors ligne, l'infobulle CSS `[data-tip]::after` sert de
-  secours. Un bouton `disabled` n'affiche pas d'infobulle (pas d'évènement souris).
+Pas d'étape de build : tout passe par des CDN aux versions figées.
+
+- Tailwind 3.4.17 en « play CDN », avec le plugin `forms`.
+- Police Inter (400, 500 et 600 uniquement).
+- Popper 2.11.8 et Tippy.js 6.3.7.
+- HTMX 2.0.4 et Driver.js 1.3.1.
+
+Hors ligne, la page reste utilisable mais **sans mise en forme**, parce que Tailwind est généré dans le
+navigateur.
+
+- **Couleurs** : uniquement les jetons de la config Tailwind de `base.html` (`bg-bg`, `bg-surface`,
+  `bg-surface-2`, `border-border`, `text-fg`, `text-muted`, `accent`, `success`, `warning`, `danger`).
+  - Leurs valeurs sont des canaux RGB dans `style.css` : thème clair sur `:root`, thème sombre (par défaut)
+    sur `.dark`.
+  - Les couleurs d'état s'utilisent en fond translucide (`bg-success/10 text-success border-success/20`),
+    via `badge(…, tone)` ou `alert(tone)`.
+  - Le vert (`success`) est réservé à « Traité » et aux réussites ; « Nouveau » utilise l'accent bleu.
+- **Interdits dans les templates**, vérifiés par `tests/test_ui_theme_tooltips_notes.py` :
+  - les couleurs Tailwind brutes (`bg-blue-500`) et l'hexadécimal ;
+  - les valeurs arbitraires (`p-[13px]`) et `transition-all` ;
+  - `font-bold` et au-delà ;
+  - `style=` et `!important`.
+- **Composants** : `templates/_components.html`.
+  - Les macros : `button`, `badge`, `price` (format `1'250'000 CHF`), `page_header`, `stat`, `alert`,
+    `toast`, `empty_state`, `skeleton_cards`, `tab_link`, `table`, `section` et `property_card`.
+  - Les classes réutilisables : `INPUT`, `SELECT`, `CHECKBOX`, `CARD`, `FOCUS`, `TR`, `TD`…
+  - Import : `{% from "_components.html" import … with context %}`.
+  - Le paramètre `attrs` de `button` est écrit tel quel : n'y mettez jamais une donnée venant d'une annonce.
+- **Thème** : un script en tête de `base.html` lit `localStorage["theme"]` et pose la classe `dark` sur
+  `<html>` avant l'affichage. Il reprend aussi l'ancienne clé `immo-theme`. Le bouton `[data-theme-toggle]`
+  est géré par un script en ligne dans `base.html`, donc sans dépendre d'un fichier mis en cache.
+- **Fichiers statiques** : toujours `{{ asset('fichier.js') }}`, qui ajoute `?v=<date de modification>`.
+  Sans cela, le navigateur peut garder une ancienne version en cache. C'était la cause probable du bouton de
+  thème « sans effet ».
+- **Infobulles** : `data-tippy-content="{{ TIPS.ma_cle }}"`, dont le texte est dans `TOOLTIPS` de
+  `services/property_queries.py`.
+  - Ajoutez `tabindex="0"` sur un élément non focalisable.
+  - `initTooltips(root)` (dans `base.html`) est relancée par `htmx.onLoad` après chaque rechargement.
+  - Un bouton icône a toujours un `aria-label`.
+  - Un bouton `disabled` n'affiche pas d'infobulle.
 - **Notes** : `POST /properties/{id}/notes` (10 000 caractères max, vide = effacement). Jamais touchées par
   `persistence.py`, absentes des exports et de l'API.
+- **Page Propriétés** :
+  - **Sélection multiple** : les cases des cartes (`property_card(p, selectable=True)`) portent `form="bulk"`. Le
+    formulaire `#bulk` est hors de `#results`, donc HTMX peut recharger la grille sans le casser.
+    `POST /properties/bulk` prend `action` (`processed`, `unprocessed` ou `refresh`), `ids` et `back`
+    (filtres, liste blanche `_LIST_PARAMS`), puis redirige vers la liste avec un résumé (`done=…`).
+  - **Rafraîchir** : `services/property_refresh.py` reconstruit un `NormalizedListing` par annonce
+    `anibis*` et passe par `enrich_anibis_batch` : plafond `MAX_REFRESH` = 20 biens, 1 requête/s, cache
+    HTML d'une heure, arrêt sur 403/429. Seules les fiches réellement relues sont persistées, avec un lot
+    par source (`persist_collection_batch` identifie l'annonce par la source du lot). Les
+    `search_page_values` d'origine sont gardées.
+  - **Agence** : `agency_expression()` reproduit en SQL `extract_agency_name` (mêmes clés dans
+    `raw_data`).
+  - **Tris** : `SORT_LABELS`, valeurs vides en dernier.
+  - **Badge « Nouveau · 24 h »** : `is_recent(first_seen_at)`, global Jinja, `RECENT_HOURS`. Il utilise
+    le ton `accent` (bleu) : le vert est réservé à « Traité ».
+  - **Export** : `GET /properties/export.csv`, mêmes filtres que la page. Colonnes `EXPORT_HEADERS`,
+    séparateur `;`, BOM UTF-8 pour Excel, 5 000 lignes au plus.
 
 ---
 

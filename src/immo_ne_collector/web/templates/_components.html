@@ -1,0 +1,213 @@
+{#- Composants d'interface partagés (Tailwind + variables du thème, voir style.css).
+
+Import : {% from "_components.html" import button, badge, INPUT with context %}
+Les classes exportées (INPUT, CARD…) servent aux éléments trop spécifiques pour une macro.
+Aucun texte en dur : les libellés passent par les paramètres (valeurs par défaut en français).
+-#}
+{% from "_icons.html" import icon %}
+
+{# --- Classes de base ------------------------------------------------------------------- #}
+{% set FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg" %}
+{% set TRANS = "transition-colors duration-150 ease-out motion-reduce:transition-none" %}
+{% set H1 = "text-xl font-semibold tracking-tight leading-snug text-fg" %}
+{% set H2 = "text-base font-semibold tracking-tight leading-snug text-fg" %}
+{% set CARD = "rounded-xl border border-border bg-surface shadow-card" %}
+{% set CARD_HOVER = "transition duration-150 ease-out hover:shadow-card-hover hover:border-accent/40 hover:-translate-y-px motion-reduce:transition-none motion-reduce:transform-none" %}
+{% set LINK = "text-accent underline-offset-4 hover:text-accent-hover hover:underline rounded " ~ TRANS ~ " " ~ FOCUS %}
+{% set LABEL = "block text-sm font-medium text-fg" %}
+{% set HINT = "text-xs text-muted leading-relaxed" %}
+{% set INPUT = "h-9 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm text-fg placeholder:text-muted shadow-none " ~ TRANS ~ " focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:opacity-50 disabled:cursor-not-allowed" %}
+{% set SELECT = INPUT ~ " pr-8" %}
+{% set TEXTAREA = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm leading-relaxed text-fg placeholder:text-muted " ~ TRANS ~ " focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30" %}
+{% set CHECKBOX = "h-4 w-4 rounded border-border bg-surface-2 text-accent " ~ TRANS ~ " focus:ring-2 focus:ring-accent/40 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed" %}
+{% set CHECK_LABEL = "inline-flex items-center gap-2 text-sm text-fg cursor-pointer" %}
+{% set TR = "hover:bg-surface-2 " ~ TRANS %}
+{% set TD = "px-4 py-3 align-top" %}
+{% set CODE = "rounded-md bg-surface-2 px-1 py-0.5 text-xs text-fg" %}
+
+{% set _BTN_SIZES = {"md": "h-9 px-4", "sm": "h-8 px-3"} %}
+{% set _BTN_VARIANTS = {
+  "primary": "bg-accent text-accent-fg hover:bg-accent-hover disabled:hover:bg-accent",
+  "secondary": "bg-surface-2 border border-border text-fg hover:border-accent/50 disabled:hover:border-border",
+  "ghost": "text-muted hover:text-fg hover:bg-surface-2 disabled:hover:bg-transparent disabled:hover:text-muted",
+} %}
+{% set _TONES = {
+  "neutral": "bg-surface-2 text-muted border-border",
+  "accent": "bg-accent/10 text-accent border-accent/20",
+  "success": "bg-success/10 text-success border-success/20",
+  "warning": "bg-warning/10 text-warning border-warning/20",
+  "danger": "bg-danger/10 text-danger border-danger/20",
+} %}
+
+{# Statuts → ton de badge #}
+{% set STATUS_TONES = {"new": "accent", "modified": "warning", "inactive": "neutral", "active": "neutral"} %}
+{% set RUN_TONES = {"SUCCESS": "success", "WARNING": "warning", "PARTIAL": "warning", "FAILED": "danger", "RUNNING": "accent", "PASS": "success", "FAIL": "danger"} %}
+{% set DRAFT_TONES = {"draft": "neutral", "validated": "accent", "sent": "success"} %}
+
+{# --- Bouton (ou lien en forme de bouton si href). attrs : attributs supplémentaires écrits tels
+     quels (ne jamais y mettre une donnée non échappée venant de l'utilisateur ou d'une annonce). #}
+{% macro button(label, variant="secondary", size="md", type="submit", href=None, icon_name=None, tip=None,
+                name=None, value=None, disabled=False, aria_label=None, attrs="", cls="") -%}
+{%- set classes = "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap " ~ _BTN_SIZES[size] ~ " " ~ _BTN_VARIANTS[variant] ~ " " ~ TRANS ~ " " ~ FOCUS ~ " disabled:opacity-50 disabled:cursor-not-allowed " ~ cls -%}
+{%- if href -%}
+<a href="{{ href }}" class="{{ classes }}"{% if tip %} data-tippy-content="{{ tip }}"{% endif %}{% if aria_label %} aria-label="{{ aria_label }}"{% endif %} {{ attrs | safe }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</a>
+{%- else -%}
+<button type="{{ type }}" class="{{ classes }}"{% if name %} name="{{ name }}"{% endif %}{% if value is not none %} value="{{ value }}"{% endif %}{% if tip %} data-tippy-content="{{ tip }}"{% endif %}{% if aria_label %} aria-label="{{ aria_label }}"{% endif %} {{ attrs | safe }}{{ " disabled" if disabled }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</button>
+{%- endif -%}
+{%- endmacro %}
+
+{# --- Badge ------------------------------------------------------------------------------ #}
+{# focusable=False dans un lien (carte) : l'infobulle reste au survol, sans élément focalisable imbriqué. #}
+{% macro badge(text, tone="neutral", tip=None, icon_name=None, cls="", focusable=True) -%}
+<span class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap {{ _TONES[tone] }} {{ cls }}"{% if tip %} data-tippy-content="{{ tip }}"{% if focusable %} tabindex="0"{% endif %}{% endif %}>{% if icon_name %}{{ icon(icon_name, 12) }}{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{# --- Prix au format suisse : 1'250'000 CHF ---------------------------------------------- #}
+{% macro price(value, empty="–", currency="CHF") -%}
+{%- if value is not none %}<span class="tabular-nums">{{ "{:,.0f}".format(value).replace(",", "'") }} {{ currency }}</span>{% else %}{{ empty }}{% endif -%}
+{%- endmacro %}
+
+{# --- En-tête de page (actions via {% call %}) ------------------------------------------ #}
+{% macro page_header(title, subtitle=None) -%}
+<header class="flex flex-wrap items-start justify-between gap-4">
+  <div class="min-w-0 space-y-1">
+    <h1 class="{{ H1 }}">{{ title }}</h1>
+    {% if subtitle %}<p class="max-w-3xl text-sm leading-relaxed text-muted">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller is defined %}<div class="flex flex-wrap items-center gap-2">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{# --- Carte de chiffre clé --------------------------------------------------------------- #}
+{% macro stat(value, label, href=None, tip=None) -%}
+{%- set inner -%}
+<span class="block text-2xl font-semibold tracking-tight tabular-nums text-fg">{{ value }}</span>
+<span class="mt-1 block text-sm text-muted">{{ label }}</span>
+{%- endset -%}
+{%- if href -%}
+<a href="{{ href }}" class="block p-5 {{ CARD }} {{ CARD_HOVER }} {{ FOCUS }}"{% if tip %} data-tippy-content="{{ tip }}"{% endif %}>{{ inner }}</a>
+{%- else -%}
+<div class="p-5 {{ CARD }}"{% if tip %} data-tippy-content="{{ tip }}" tabindex="0"{% endif %}>{{ inner }}</div>
+{%- endif -%}
+{%- endmacro %}
+
+{# --- Message (erreur, avertissement, information) ---------------------------------------- #}
+{% macro alert(tone="accent", title=None, cls="") -%}
+{%- set icons = {"danger": "alert", "warning": "alert", "success": "check", "accent": "info", "neutral": "info"} -%}
+<div class="flex gap-3 rounded-xl border p-4 text-sm leading-relaxed {{ _TONES[tone] }} {{ cls }}" role="{{ 'alert' if tone == 'danger' else 'status' }}">
+  <span class="mt-0.5">{{ icon(icons[tone]) }}</span>
+  <div class="min-w-0 flex-1 space-y-1 text-fg">{% if title %}<p class="font-medium">{{ title }}</p>{% endif %}{{ caller() }}</div>
+</div>
+{%- endmacro %}
+
+{# --- Toast (message de confirmation, se ferme seul ou avec la croix) --------------------- #}
+{% macro toast(tone="success", close_label="Fermer") -%}
+<div class="fixed right-4 top-16 z-50 w-full max-w-sm" data-toast>
+  <div class="flex items-start gap-3 rounded-xl border border-border bg-surface p-4 text-sm leading-relaxed text-fg shadow-pop" role="status">
+    <span class="mt-0.5 {{ 'text-success' if tone == 'success' else 'text-warning' if tone == 'warning' else 'text-accent' }}">{{ icon("check" if tone == "success" else "info") }}</span>
+    <div class="min-w-0 flex-1">{{ caller() }}</div>
+    <button type="button" class="rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}" data-toast-close aria-label="{{ close_label }}">{{ icon("x") }}</button>
+  </div>
+</div>
+{%- endmacro %}
+
+{# --- État vide ------------------------------------------------------------------------- #}
+{% macro empty_state(text, icon_name="inbox", action_label=None, action_href=None) -%}
+<div class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border px-6 py-12 text-center">
+  <span class="text-muted">{{ icon(icon_name, 20) }}</span>
+  <p class="max-w-md text-sm leading-relaxed text-muted">{{ text }}{% if caller is defined %} {{ caller() }}{% endif %}</p>
+  {% if action_label and action_href %}{{ button(action_label, href=action_href, size="sm") }}{% endif %}
+</div>
+{%- endmacro %}
+
+{# --- Squelette de chargement (grille de cartes) ---------------------------------------- #}
+{% macro skeleton_cards(count=6, cls="") -%}
+<div class="skeleton-wrap grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 {{ cls }}" aria-hidden="true">
+  {% for _ in range(count) %}
+  <div class="{{ CARD }} overflow-hidden">
+    <div class="aspect-video animate-pulse bg-surface-2"></div>
+    <div class="space-y-3 p-5">
+      <div class="h-5 w-1/3 animate-pulse rounded-md bg-surface-2"></div>
+      <div class="h-4 w-4/5 animate-pulse rounded-md bg-surface-2"></div>
+      <div class="h-4 w-1/2 animate-pulse rounded-md bg-surface-2"></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# --- Onglet en lien (actif : texte + soulignement accent de 2 px) ----------------------- #}
+{% macro tab_link(label, href, active=False, count=None, tip=None) -%}
+<a href="{{ href }}" class="-mb-px inline-flex h-9 items-center gap-2 border-b-2 px-1 text-sm font-medium {{ 'is-active border-accent text-fg' if active else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active %} aria-current="page"{% endif %}{% if tip %} data-tippy-content="{{ tip }}"{% endif %}>
+  {{ label }}{% if count is not none %}<span class="rounded-md bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-muted">{{ count }}</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{# --- Tableau (lignes via {% call %}, avec les classes TR et TD) ------------------------ #}
+{% macro table(headers, cls="") -%}
+<div class="overflow-x-auto {{ CARD }} {{ cls }}">
+  <table class="w-full text-left text-sm">
+    <thead class="border-b border-border bg-surface-2">
+      <tr>{% for h in headers %}<th scope="col" class="px-4 py-3 text-xs font-medium text-muted">{% if h is mapping %}<span data-tippy-content="{{ h.tip }}" tabindex="0">{{ h.label }}</span>{% else %}{{ h }}{% endif %}</th>{% endfor %}</tr>
+    </thead>
+    <tbody class="divide-y divide-border">{{ caller() }}</tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{# --- Section (titre + contenu) ---------------------------------------------------------- #}
+{% macro section(title=None, tip=None, id=None, cls="") -%}
+<section class="space-y-4 {{ cls }}"{% if id %} id="{{ id }}"{% endif %}>
+  {% if title %}<h2 class="{{ H2 }}">{% if tip %}<span data-tippy-content="{{ tip }}" tabindex="0">{{ title }}</span>{% else %}{{ title }}{% endif %}</h2>{% endif %}
+  {{ caller() }}
+</section>
+{%- endmacro %}
+
+{# --- Carte d'annonce -------------------------------------------------------------------- #}
+{% macro property_card(p, selectable=False,
+    no_price="Prix non communiqué", no_title="Sans titre", no_place="Lieu inconnu",
+    no_photo="Pas de photo", photo_error="Photo indisponible", rooms_label="pièces",
+    select_label="Sélectionner", recent_label="Nouveau · 24 h", processed_label="Traité",
+    verified_label="vérifié", estimated_label="estimé", seen_label="Arrivé le") -%}
+{%- set recent = is_recent(p.first_seen_at) -%}
+<div class="card-cell relative flex min-w-0">
+  {% if selectable %}
+  <label class="card-select absolute right-4 top-4 z-10 grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-border bg-surface shadow-card" data-tippy-content="{{ TIPS.select }}">
+    <input type="checkbox" name="ids" value="{{ p.id }}" form="bulk" class="{{ CHECKBOX }}" aria-label="{{ select_label }} « {{ p.title or no_title }} »">
+  </label>
+  {% endif %}
+  <a class="card flex min-w-0 flex-1 flex-col overflow-hidden {{ CARD }} {{ CARD_HOVER }} {{ FOCUS }}{{ ' is-processed border-success/40' if p.is_processed }}" href="/properties/{{ p.id }}">
+    <div class="relative aspect-video overflow-hidden bg-surface-2">
+      {% if p.image_url %}
+      <img class="absolute inset-0 h-full w-full object-cover" src="{{ p.image_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="{{ photo_error }}">
+      {% else %}
+      <div class="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted">{{ icon("image", 20) }}<span>{{ no_photo }}</span></div>
+      {% endif %}
+      {% if not (recent and p.status_label == "new") %}
+      <span class="chip chip-{{ p.status_label }} absolute left-3 top-3 rounded-md bg-surface shadow-card">{{ badge(status_fr(p.status_label), STATUS_TONES.get(p.status_label, "neutral"), TIPS.get(p.status_label), focusable=False) }}</span>
+      {% endif %}
+      {% if recent %}<span class="badge-recent absolute bottom-3 left-3 rounded-md bg-surface shadow-card">{{ badge(recent_label, "accent", TIPS.recent_badge, focusable=False) }}</span>{% endif %}
+    </div>
+    <div class="flex flex-1 flex-col space-y-4 p-5">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-base font-semibold text-fg">{{ price(p.price_chf, no_price) }}</span>
+          {% if p.price_status == "verified" %}<span class="pstat pstat-verified">{{ badge(verified_label, "neutral", TIPS.verified, "check", focusable=False) }}</span>
+          {% elif p.price_status == "estimated" %}<span class="pstat pstat-estimated">{{ badge(estimated_label, "warning", TIPS.estimated, focusable=False) }}</span>{% endif %}
+        </div>
+        <h3 class="line-clamp-2 text-sm font-medium leading-snug text-fg"{% if p.title and p.title|length > 60 %} data-tippy-content="{{ p.title }}"{% endif %}>{{ p.title or no_title }}</h3>
+        <p class="flex items-center gap-1 text-xs text-muted">{{ icon("pin", 12) }}{{ [p.postal_code, p.city] | select | join(" ") or no_place }}</p>
+      </div>
+      <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted tabular-nums">
+        <span class="inline-flex items-center gap-1">{{ icon("bed", 12) }}{% if p.rooms is not none %}{{ "%g"|format(p.rooms) }}{% else %}–{% endif %} {{ rooms_label }}</span>
+        <span class="inline-flex items-center gap-1">{{ icon("expand", 12) }}{% if p.living_area_m2 is not none %}{{ p.living_area_m2 | round(0) | int }}{% else %}–{% endif %} m²</span>
+        {% if p.first_seen_at %}<span class="inline-flex items-center gap-1">{{ icon("calendar", 12) }}{{ seen_label }} {{ p.first_seen_at.strftime("%d.%m.%Y") }}</span>{% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        {% for s in p.sources %}{{ badge(s, "neutral") }}{% endfor %}
+        {% if p.is_processed %}<span class="badge-processed">{{ badge(processed_label, "success", TIPS.processed, "check", focusable=False) }}</span>{% endif %}
+      </div>
+    </div>
+  </a>
+</div>
+{%- endmacro %}

@@ -110,7 +110,7 @@ async def test_detail_page_toggle_processed_and_timeline():
         assert "Marquer comme traité" in page and "Générer un email" in page and "600000" in page and "590000" in page
         resp = await client.post(f"/properties/{pid}/processed", data={"processed": "1"})
         assert resp.status_code == 303
-        assert "✓ traité" in (await client.get(f"/properties/{pid}")).text
+        assert ">Traité</span>" in (await client.get(f"/properties/{pid}")).text
         html = (await client.get("/properties?unprocessed=1")).text
         assert "Maison" not in html.split('id="results"')[-1]
 
@@ -144,4 +144,4 @@ async def test_detail_page_shows_description_tags_sitn_french_and_button():
         assert 'data-gallery' in page and "https://i/2.jpg" in page
         assert "NOT_ELIGIBLE" not in page.replace('title="NOT_ELIGIBLE_MISSING_ADDRESS"', "")
         grid = (await client.get("/properties")).text
-        assert "is-processed" in grid and "✓ Traité" in grid
+        assert "is-processed" in grid and "badge-processed" in grid

@@ -1,70 +1,75 @@
 {% extends "base.html" %}
+{% from "_components.html" import page_header, button, badge, price, alert, toast, tab_link, empty_state, CARD, LINK, INPUT, LABEL, HINT, CODE, H2, DRAFT_TONES with context %}
 {% block title %}Prospection – Immo Collector{% endblock %}
 {% block content %}
-<header class="page-head">
-  <h1>Prospection</h1>
-  <p class="muted">Brouillons d'e-mails générés par votre script. Relisez-les et validez-les : un brouillon validé peut être envoyé d'ici à l'agence (bouton « Envoyer »), ou depuis votre messagerie puis marqué comme envoyé. Rien ne part sans votre clic.</p>
-</header>
+{{ page_header("Prospection", "Brouillons d'e-mails générés par votre script. Relisez-les et validez-les : un brouillon validé peut être envoyé d'ici à l'agence (bouton « Envoyer »), ou depuis votre messagerie puis marqué comme envoyé. Rien ne part sans votre clic.") }}
 
 {% if notice == "generating" %}
-<p class="notice notice-success">Génération en cours pour le bien choisi (environ 10 à 30 secondes). Rechargez la page pour voir le brouillon apparaître.</p>
+{% call toast("accent") %}Génération en cours pour le bien choisi (environ 10 à 30 secondes). Rechargez la page pour voir le brouillon apparaître.{% endcall %}
 {% elif notice == "no_key" %}
-<p class="notice notice-warning">Aucune clé API Anthropic n'est configurée : le brouillon n'a pas été généré. Définissez <code>ANTHROPIC_API_KEY</code> (voir le guide), puis réessayez.</p>
+{% call alert("warning") %}Aucune clé API Anthropic n'est configurée : le brouillon n'a pas été généré. Définissez <code class="{{ CODE }}">ANTHROPIC_API_KEY</code> (voir le guide), puis réessayez.{% endcall %}
 {% elif notice == "sent" %}
-<p class="notice notice-success" role="status">E-mail envoyé. Le brouillon est passé au statut « Envoyé ».</p>
+{% call toast("success") %}E-mail envoyé. Le brouillon est passé au statut « Envoyé ».{% endcall %}
 {% elif notice == "send_error" %}
-<p class="notice notice-error" role="alert">L'e-mail n'a pas été envoyé. {{ send_error }}</p>
+{% call alert("danger") %}L'e-mail n'a pas été envoyé. {{ send_error }}{% endcall %}
 {% endif %}
 
-<div class="tabs prosp-tabs" role="navigation" aria-label="Statut des brouillons">
-  {% for value, label in tabs %}
-  <a class="tab {{ 'is-active' if status == value }}" href="/prospection?status={{ value }}"><span>{{ label }} <span class="muted">({{ counts.get(value, 0) }})</span></span></a>
-  {% endfor %}
-</div>
+<nav class="tabs prosp-tabs flex flex-wrap gap-6 border-b border-border" aria-label="Statut des brouillons">
+  {% for value, label in tabs %}{{ tab_link(label, "/prospection?status=" ~ value, status == value, counts.get(value, 0)) }}{% endfor %}
+</nav>
 
+<div class="space-y-6">
 {% for d in drafts %}
 {% set p = d.property %}
-<article class="draft draft-{{ d.status }}">
-  <header class="draft-head">
-    <div>
-      <h2><a href="/properties/{{ p.id }}">{{ p.title or "Sans titre" }}</a></h2>
-      <p class="muted small">{{ [p.postal_code, p.city] | select | join(" ") or "Adresse inconnue" }}
-        {% if p.price_chf is not none %} · CHF {{ "{:,.0f}".format(p.price_chf).replace(",", "'") }}{% endif %}
-        · généré le {{ d.created_at.strftime("%d.%m.%Y %H:%M") }}
-        {% if d.sent_at %}· envoyé le {{ d.sent_at.strftime("%d.%m.%Y %H:%M") }}{% if d.sent_to %} à {{ d.sent_to }}{% endif %}{% endif %}</p>
+<article class="draft draft-{{ d.status }} {{ CARD }} space-y-4 p-6">
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0 space-y-1">
+      <h2 class="{{ H2 }}"><a class="hover:text-accent rounded" href="/properties/{{ p.id }}">{{ p.title or "Sans titre" }}</a></h2>
+      <p class="text-xs text-muted">{{ [p.postal_code, p.city] | select | join(" ") or "Adresse inconnue" }}
+        {% if p.price_chf is not none %} · {{ price(p.price_chf) }}{% endif %}
+        · généré le <span class="tabular-nums">{{ d.created_at.strftime("%d.%m.%Y %H:%M") }}</span>
+        {% if d.sent_at %}· envoyé le <span class="tabular-nums">{{ d.sent_at.strftime("%d.%m.%Y %H:%M") }}</span>{% if d.sent_to %} à {{ d.sent_to }}{% endif %}{% endif %}</p>
     </div>
-    <span class="status status-draft-{{ d.status }}" data-tip="{{ TIPS.get('draft_' ~ d.status, '') }}" tabindex="0">{{ labels.get(d.status, d.status) }}</span>
+    <span class="status status-draft-{{ d.status }}">{{ badge(labels.get(d.status, d.status), DRAFT_TONES.get(d.status, "neutral"), TIPS.get('draft_' ~ d.status)) }}</span>
   </header>
-  <pre class="draft-text">{{ d.generated_text }}</pre>
-  <div class="draft-actions">
-    {% for target, text, cls, tip in (("validated", "Valider", "btn-small", TIPS.btn_validate), ("draft", "Remettre en brouillon", "btn-small", TIPS.btn_back_to_draft), ("sent", "Marquer comme envoyé", "btn-primary", TIPS.btn_mark_sent)) %}
+  <pre class="draft-text whitespace-pre-wrap break-words rounded-lg border border-border bg-surface-2 p-4 font-sans text-sm leading-relaxed text-fg">{{ d.generated_text }}</pre>
+  <div class="draft-actions flex flex-wrap gap-2">
+    {% for target, text, variant, tip in (("validated", "Valider", "secondary", TIPS.btn_validate), ("draft", "Remettre en brouillon", "ghost", TIPS.btn_back_to_draft), ("sent", "Marquer comme envoyé", "secondary", TIPS.btn_mark_sent)) %}
     {% if target in transitions.get(d.status, []) %}
-    <form method="post" action="/prospection/{{ d.id }}/status" class="inline-form">
+    <form method="post" action="/prospection/{{ d.id }}/status">
       <input type="hidden" name="status" value="{{ target }}">
       <input type="hidden" name="back" value="{{ status }}">
-      <button type="submit" class="{{ cls }}" data-tip="{{ tip }}">{{ text }}</button>
+      {{ button(text, variant=variant, size="sm", tip=tip) }}
     </form>
     {% endif %}
     {% endfor %}
   </div>
   {% if d.status == "validated" %}
   {% set agency_email = agency_emails.get(d.id) %}
-  <form method="post" action="/prospection/{{ d.id }}/send" class="draft-send">
+  {% set blocked = not smtp_ready or placeholders.get(d.id) %}
+  <form method="post" action="/prospection/{{ d.id }}/send" class="draft-send space-y-1.5 border-t border-border pt-4">
     <input type="hidden" name="back" value="{{ status }}">
-    <label for="recipient-{{ d.id }}">Destinataire (contact de l'agence)</label>
-    <input type="email" id="recipient-{{ d.id }}" name="recipient" value="{{ agency_email or '' }}" required maxlength="320" placeholder="contact@agence.ch" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>
-    <button type="submit" class="btn-primary" data-tip="{{ TIPS.btn_send }}" {{ 'disabled' if not smtp_ready or placeholders.get(d.id) }}>Envoyer</button>
+    <label for="recipient-{{ d.id }}" class="{{ LABEL }}">Destinataire (contact de l'agence)</label>
+    <div class="flex flex-wrap gap-2">
+      <input type="email" id="recipient-{{ d.id }}" name="recipient" value="{{ agency_email or '' }}" required maxlength="320" placeholder="contact@agence.ch" class="{{ INPUT }} min-w-0 flex-1 basis-64" {{ 'disabled' if blocked }}>
+      {{ button("Envoyer", variant="primary", tip=TIPS.btn_send, disabled=blocked) }}
+    </div>
     {% if not smtp_ready %}
-    <p class="muted small">Envoi direct non configuré (<code>SMTP_HOST</code>, <code>SMTP_FROM</code>) : envoyez depuis votre messagerie, puis marquez le brouillon comme envoyé.</p>
+    <p class="{{ HINT }}">Envoi direct non configuré (<code class="{{ CODE }}">SMTP_HOST</code>, <code class="{{ CODE }}">SMTP_FROM</code>) : envoyez depuis votre messagerie, puis marquez le brouillon comme envoyé.</p>
     {% elif placeholders.get(d.id) %}
-    <p class="muted small">Le texte contient encore « [Votre nom] » ou « [Votre agence] » : envoi bloqué.</p>
+    <p class="{{ HINT }}">Le texte contient encore « [Votre nom] » ou « [Votre agence] » : envoi bloqué.</p>
     {% elif not agency_email %}
-    <p class="muted small">Aucune adresse d'agence dans l'annonce : saisissez celle indiquée sur l'annonce d'origine.</p>
+    <p class="{{ HINT }}">Aucune adresse d'agence dans l'annonce : saisissez celle indiquée sur l'annonce d'origine.</p>
     {% endif %}
   </form>
   {% endif %}
 </article>
 {% else %}
-<p class="empty">{% if counts.get("all", 0) == 0 %}Aucun brouillon pour le moment. Ils apparaîtront ici dès que votre script les aura enregistrés dans <code>email_drafts</code>.{% else %}Aucun brouillon dans cette catégorie.{% endif %}</p>
+{% if counts.get("all", 0) == 0 %}
+{% call empty_state("Aucun brouillon pour le moment.", "mail") %}Ils apparaîtront ici dès que votre script les aura enregistrés dans <code class="{{ CODE }}">email_drafts</code>.{% endcall %}
+{% else %}
+{{ empty_state("Aucun brouillon dans cette catégorie.", "mail") }}
+{% endif %}
 {% endfor %}
+</div>
 {% endblock %}
