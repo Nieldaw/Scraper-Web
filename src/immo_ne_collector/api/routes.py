@@ -17,6 +17,7 @@ from immo_ne_collector.schemas import (
     SearchMandateOut,
     StatsOut,
 )
+from immo_ne_collector.services.analytics import MAX_MONTHS, build_analytics
 from immo_ne_collector.services.mandates import (
     MandateCriteria,
     apply_search_mandate,
@@ -36,6 +37,7 @@ from immo_ne_collector.services.property_queries import (
     status_label,
 )
 from immo_ne_collector.services.seller import seller_kind
+from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 router = APIRouter(prefix="/api")
 
@@ -206,3 +208,15 @@ async def mandate_matches(mandate_id: UUID, session: SessionDep) -> MandateMatch
     return MandateMatchesOut(
         mandate_id=mandate_id, total=len(rows), items=[property_to_out(r) for r in rows]
     )
+
+
+@router.get("/analytics")
+async def analytics(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    canton: str = Query("NE"),
+    months: int = Query(6, ge=1, le=MAX_MONTHS),
+) -> dict:
+    """Statistiques de marché : évolution du prix moyen au m² d'un canton."""
+    if canton.strip().upper() not in ROMANDY_CANTONS:
+        raise HTTPException(status_code=422, detail="Canton inconnu (GE, VD, NE, JU, FR, VS).")
+    return await build_analytics(session, canton, months)

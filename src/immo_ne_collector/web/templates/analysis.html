@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_components.html" import page_header, CARD, INPUT with context %}
+{% block title %}Analysis – {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header("Analysis", "Évolution du marché à partir des biens collectés. Le prix au m² d'un mois regroupe les biens vus pour la première fois ce mois-là (prix et surface connus).") %}
+  <label class="flex items-center gap-2 text-sm text-muted" for="analysis-canton">Canton
+    <select id="analysis-canton" class="{{ INPUT }} w-24">
+      {% for c in cantons %}<option value="{{ c }}"{% if c == "NE" %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+{% endcall %}
+
+<section class="{{ CARD }} mt-6 p-5" aria-labelledby="ppm2-title">
+  <h2 id="ppm2-title" class="text-base font-semibold">Prix moyen au m² – 6 derniers mois</h2>
+  <p id="ppm2-status" class="mt-1 text-sm text-muted" role="status">Chargement…</p>
+  <div class="relative mt-4 h-72">
+    <canvas id="ppm2-chart" role="img" aria-label="Évolution du prix moyen au m² sur 6 mois"></canvas>
+  </div>
+</section>
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+  <section class="{{ CARD }} p-5" aria-labelledby="canton-title">
+    <h2 id="canton-title" class="text-base font-semibold">Nouveaux biens par canton – 6 derniers mois</h2>
+    <p id="canton-status" class="mt-1 text-sm text-muted" role="status">Chargement…</p>
+    <div class="relative mt-4 h-72">
+      <canvas id="canton-chart" role="img" aria-label="Nombre de nouveaux biens par canton sur 6 mois"></canvas>
+    </div>
+  </section>
+  <section class="{{ CARD }} p-5" aria-labelledby="type-title">
+    <h2 id="type-title" class="text-base font-semibold">Répartition par type de bien</h2>
+    <p id="type-status" class="mt-1 text-sm text-muted" role="status">Chargement…</p>
+    <div class="relative mt-4 h-72">
+      <canvas id="type-chart" role="img" aria-label="Répartition des biens par type"></canvas>
+    </div>
+  </section>
+</div>
+<script src="{{ asset('analysis.js') }}" defer></script>
+{% endblock %}

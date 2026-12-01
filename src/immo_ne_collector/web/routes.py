@@ -205,7 +205,7 @@ STATUS_TABS = (
     ("modified", "Modifiés"),
     ("inactive", "Plus disponible"),
 )
-SOON_PAGES = {"analysis": "Analysis", "chat": "Chat"}
+SOON_PAGES = {"chat": "Chat"}
 PAGE_SIZE = 24
 
 
@@ -1120,6 +1120,12 @@ async def duplicates_undo(
 async def costs_page(request: Request, session: SessionDep):
     overview = await load_costs_overview(session)
     return _render(request, "costs.html", "costs", overview=overview, usd=format_usd, tz=LOCAL_TZ)
+
+
+@router.get("/analysis", response_class=HTMLResponse)
+async def analysis_page(request: Request):
+    # Page sans requête SQL : les graphiques chargent /api/analytics depuis le navigateur.
+    return _render(request, "analysis.html", "analysis", cantons=ROMANDY_CANTONS)
 
 
 @router.get("/{slug}", response_class=HTMLResponse)

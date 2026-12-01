@@ -66,7 +66,7 @@ def test_extract_image_url(raw, expected):
 # --- pages sans DB ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("slug", ["analysis", "chat"])
+@pytest.mark.parametrize("slug", ["chat"])
 async def test_coming_soon_pages(client, slug):
     r = await client.get(f"/{slug}")
     assert r.status_code == 200
