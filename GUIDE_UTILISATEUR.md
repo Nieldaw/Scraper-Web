@@ -169,6 +169,9 @@ coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en
 
   Un résumé s'affiche ensuite en haut de la page.
 
+  Pour rafraîchir **tous** les biens chaque jour sans cliquer, voir *Mise à jour quotidienne automatique*
+  (section 4, après *Configuration*).
+
 La sélection ne porte que sur la page affichée : changer de filtre ou de page la vide.
 
 **Badge vendeur** (en bas de chaque carte, et dans la fiche) :
@@ -264,7 +267,8 @@ Pour lancer une collecte sans rien taper :
      (20 si le champ est vide, 100 au plus). Le coût apparaît dans *Coûts Apify*.
 
    Toutes les sources sont cochées par défaut, sauf Homegate et ImmoScout24 tant qu'Apify n'est pas prêt
-   (clé `APIFY_TOKEN` absente du fichier `.env` ou module Apify non installé) : la raison s'affiche alors
+   (clé `APIFY_TOKEN` absente du fichier `.env` placé à côté de `demarrer.bat`). Le module Apify est installé
+d'office ; après avoir ajouté la clé, relancez `demarrer.bat` : la raison s'affiche alors
    sous ces deux sources.
 
    Les sites sont collectés l'un après l'autre ; chacun apparaît comme une ligne distincte dans *Collectes*.
@@ -276,6 +280,27 @@ Pour lancer une collecte sans rien taper :
 4. **Lancer la collecte** : elle démarre en arrière-plan et vous arrivez sur *Collectes*.
 
 Une seule collecte peut tourner à la fois ; si l'une est en cours, le bouton est désactivé.
+
+### Mise à jour quotidienne automatique
+
+Le même travail que le bouton **Rafraîchir**, mais pour **tous** les biens actifs, une fois par jour :
+
+1. **Une seule fois** : double-cliquez sur **`planifier_mise_a_jour.bat`**, dans le dossier de l'application.
+   La mise à jour est inscrite dans le Planificateur de tâches Windows, chaque jour à 7 h. Pour une autre
+   heure, ouvrez une invite de commandes dans le dossier et tapez `planifier_mise_a_jour.bat 06:30`.
+2. Chaque jour, à l'heure prévue, le PC allumé et votre session ouverte, la mise à jour tourne **sans
+   fenêtre**. Elle démarre Docker et l'application si besoin.
+3. Le résultat apparaît dans **Collectes**, une ligne par canton, notée « Rafraîchissement quotidien ».
+
+Pour la lancer tout de suite : double-cliquez sur **`mise_a_jour_quotidienne.bat`**.
+
+Bon à savoir :
+- **Anibis uniquement**, comme le bouton. Une page par seconde : pour environ 800 biens, comptez un quart
+  d'heure.
+- Si Anibis refuse les requêtes, la mise à jour **s'arrête** (sans contourner le blocage). Les biens
+  restants seront relus le lendemain, en commençant par les moins récents.
+- Elle ne démarre pas si une collecte est déjà en cours.
+- Pour la supprimer : Planificateur de tâches → *Immo Collector - mise a jour quotidienne* → Supprimer.
 
 **Importer une page HTML** : pour un site que l'application ne sait pas lire seule (Homegate, ImmoScout24…),
 ouvrez la page de résultats dans votre navigateur, enregistrez-la (`Ctrl+S`), puis dans **Configuration →

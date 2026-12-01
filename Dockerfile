@@ -22,8 +22,9 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# Installe les dépendances Python du projet
-RUN pip install --no-cache-dir -e '.[dev]'
+# Installe les dépendances Python du projet, outils de dev et client Apify (collecte
+# Homegate / ImmoScout24 par le gestionnaire de collecte) compris
+RUN pip install --no-cache-dir -e '.[dev,apify]'
 
 # Installe les navigateurs pour Playwright (nécessaire pour le scraping)
 RUN playwright install --with-deps chromium

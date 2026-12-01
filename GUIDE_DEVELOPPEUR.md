@@ -145,6 +145,21 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   `unknown`. Un compte `Person` au nom de société (« …Immo », « SA »…) compte comme agence. Les biens
   collectés avant ce changement : `python3 scripts/backfill_seller_type.py [--dry-run]` (relit les fiches en
   cache, sans réseau ni ligne d'historique).
+- **Rafraîchissement quotidien** (`scripts/daily_update.py`) : la logique du bouton « Rafraîchir »
+  (`services/property_refresh.refresh_properties`) en boucle sur tous les biens ayant une annonce Anibis,
+  lots de `MAX_REFRESH` (20), canton par canton, les moins récemment vus d'abord. 1 requête/s (`--delay`
+  ne descend pas sous 1), pause de 2 s entre lots, fiches de moins de 12 h reprises du cache
+  (`--cache-hours`), arrêt de **tout** le script au premier 403/429, refus de démarrer si un run est
+  `RUNNING` (code 2). Biens `INACTIVE`/`REMOVED` ignorés sauf `--include-inactive`. Écrit un run global
+  (`stats.via = "daily_update"`, une ligne de détail par canton) qui masque dans *Collectes* les runs
+  techniques créés par la persistance. Journal : `data/logs/daily_update_AAAAMMJJ.log`.
+  ```bash
+  python3 scripts/daily_update.py --dry-run          # compte par canton, sans réseau
+  python3 scripts/daily_update.py --limit 100        # les 100 biens les moins frais
+  ```
+  Côté Windows (application Docker) : `mise_a_jour_quotidienne.bat` (silencieux, démarre Docker et
+  l'application si besoin, puis `docker compose exec -T app python scripts/daily_update.py`) ;
+  `planifier_mise_a_jour.bat [HH:MM]` l'inscrit dans le Planificateur de tâches (`schtasks`, 07:00 par défaut).
 - **Import HTML** (*Configuration → Importer une page HTML*) : `services/html_import.py`.
 - **Historique** : `property_history` reçoit une ligne par changement de prix, titre ou agence ;
   `properties.is_processed` porte le statut « traité ».
@@ -282,6 +297,11 @@ item Apify → apify_item_to_raw_listing → normalize_raw_listing
           → apply_ocr_address_completion (si OCR_ENABLED)
           → persist_collection_batch (upsert source_listings, déduplication permissive, daily_runs)
 ```
+
+`apify-client` est dans l'extra `[apify]` (`>=1.8,<4`, testé avec 3.5 : `actor.call()` renvoie un modèle
+`Run`, lu par `_run_field` aussi bien qu'un dict). `Dockerfile` installe `.[dev,apify]` et `Dockerfile.app`
+`.[apify]` ; `docker-compose.app.yml` transmet `APIFY_TOKEN` / `APIFY_ACTOR_ID` depuis le `.env`. En
+dehors de Docker :
 
 ```bash
 pip install -e '.[apify]'
@@ -574,10 +594,15 @@ make migrate                                   # alembic upgrade head
 make package        # → dist/immo-collector.zip
 ```
 
-`scripts/build_package.py` assemble Dockerfile.app, `docker-compose.app.yml`, `demarrer.bat`/`arreter.bat`
-(CRLF), `start.sh`/`stop.sh`, `src/`, `scripts/`, `migrations/`, `LISEZMOI.txt` et `GUIDE_UTILISATEUR.md` (pas ce guide développeur). Pas de tests, de données ni d'outils
+`scripts/build_package.py` assemble Dockerfile.app, `docker-compose.app.yml`, `demarrer.bat`/`arreter.bat`,
+`mise_a_jour_quotidienne.bat`/`planifier_mise_a_jour.bat` (CRLF), `start.sh`/`stop.sh`, `src/`, `scripts/`, `migrations/`, `LISEZMOI.txt` et `GUIDE_UTILISATEUR.md` (pas ce guide développeur). Pas de tests, de données ni d'outils
 de développement dans le ZIP. `demarrer.bat` installe Docker Desktop via `winget` si besoin, lance
 `docker compose -f docker-compose.app.yml up -d --build`, puis attend `http://localhost:8000/health`.
+
+**Le ZIP est construit depuis le dernier commit (HEAD)**, pas depuis le dossier de travail : fichiers
+modifiés non commités, fichiers non suivis (essais locaux, `*.bak` pouvant contenir un jeton…) n'y entrent
+jamais ; le script liste ce qui est laissé de côté. Commitez avant `make package`. `--working-tree` reprend
+l'ancien comportement (déconseillé). `*.bak` et `test_apify.py` sont de toute façon exclus.
 
 Pense-bête : le ZIP ne contient **pas** de `.env`. Pour activer les e-mails chez votre frère, créez-lui à côté de
 `demarrer.bat` un fichier `.env` contenant :
@@ -592,6 +617,8 @@ SMTP_PORT=587
 SMTP_USER=prenom@agence.ch
 SMTP_PASSWORD=…
 SMTP_FROM=Prénom Nom <prenom@agence.ch>
+# facultatif : Homegate / ImmoScout24 via Apify (payant)
+APIFY_TOKEN=apify_api_…
 ```
 
 Diagnostic côté utilisateur : `docker compose -f docker-compose.app.yml logs app`.
@@ -600,9 +627,8 @@ Diagnostic côté utilisateur : `docker compose -f docker-compose.app.yml logs a
 
 ## 13. Particularités du dépôt
 
-- `Dockerfile` (dev) copie un `requirements.txt` qui n'existe pas : le service compose `scraper` ne se construit
-  pas tel quel ; il utilise aussi un `DATABASE_URL` sans `+asyncpg`. Pour l'application, utiliser
-  `Dockerfile.app` / `docker-compose.app.yml`.
+- `Dockerfile` (dev) installe `.[dev,apify]` et Playwright ; il sert au service compose `scraper` de
+  l'environnement de développement. Pour l'application, utiliser `Dockerfile.app` / `docker-compose.app.yml`.
 - Les `*.bak` sont des restes, de même que `scriptstest_apify.py` (racine) et `scripts/test_apify.py` (essais
   manuels de l'API Apify, remplacés par `scripts/collect_apify_to_db.py`).
 - La logique de collecte vit dans `scripts/collect_sale_by_canton.py`, pas dans le package : `jobs/daily_collect.py`

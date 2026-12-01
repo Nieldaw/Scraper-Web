@@ -9,12 +9,13 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # Installation en mode éditable : le code reste dans /app/src, et les chemins relatifs du projet
-# (scripts/, data/, migrations/) restent valides.
+# (scripts/, data/, migrations/) restent valides. L'extra « apify » installe apify-client : le
+# gestionnaire de collecte peut lancer Homegate / ImmoScout24 dès qu'APIFY_TOKEN est renseigné.
 COPY pyproject.toml alembic.ini ./
 COPY src ./src
 COPY scripts ./scripts
 COPY migrations ./migrations
-RUN pip install -e .
+RUN pip install -e '.[apify]'
 
 # Dossiers de travail (montés depuis l'hôte par docker-compose.app.yml).
 RUN mkdir -p data/cache/html data/exports data/logs

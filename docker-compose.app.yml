@@ -45,6 +45,9 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_SSL: ${SMTP_SSL:-false}
+      # Collecte Homegate / ImmoScout24 via Apify (service payant) : facultatif.
+      APIFY_TOKEN: ${APIFY_TOKEN:-}
+      APIFY_ACTOR_ID: ${APIFY_ACTOR_ID:-ninhothedev/swiss-real-estate-scraper}
     ports:
       # Accessible depuis ce PC uniquement (127.0.0.1), pas depuis le réseau local.
       - "127.0.0.1:8000:8000"

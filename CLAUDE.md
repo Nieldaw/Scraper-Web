@@ -30,6 +30,8 @@ Collection and export are driven by CLI scripts in `scripts/` (not Typer entry p
 - `collect_apify_to_db.py [--platform homegate|immoscout] --cantons NE --max-items 20 [--from-json F] [--dry-run] [--record-run]` – Apify actor → same normalize/filter/persist chain (`services/apify_import.py`), cost logged in `apify_usage`; `--record-run` writes a `daily_runs` row
 - `generate_emails.py` – Anthropic-generated drafts in `email_drafts`
 - `backfill_seller_type.py [--dry-run]` – fills `raw_data.seller_type`/`seller_name`/`agency_name` from cached Anibis detail pages (agency/private/unknown badge, `services/seller.py`)
+- `daily_update.py [--limit N] [--dry-run] [--include-inactive]` – nightly refresh of every active property with an Anibis listing (`property_refresh.refresh_properties` in batches of 20, per canton, stalest first, 1 req/s, stops everything on 403/429, refuses to start while a run is RUNNING); records a `daily_runs` row (`stats.via="daily_update"`). Windows: `mise_a_jour_quotidienne.bat` (silent, runs it in the Docker app) and `planifier_mise_a_jour.bat` (schtasks)
+- `build_package.py` (`make package`) – builds `dist/immo-collector.zip` **from HEAD** (`git ls-tree`/`git show`), never the working tree, so uncommitted local experiments (FlareSolverr, `*.bak` with tokens) never ship; `--working-tree` for the old behavior
 - `seed_mock_drafts.py [--delete]` – 3 hand-written mock drafts (one per status) to preview /prospection without an API key
 
 Outputs go to `data/exports/` (global) and `data/exports/by_canton/<CANTON>/` (master, nouveaux, modifies, inactifs, ventes, locations, deduplication_report, quality_report). HTML is cached in `data/cache/html/`.
@@ -60,5 +62,5 @@ Source URLs and per-canton config live in `services/source_config.py`; `services
 
 ## Repo quirks
 
-- `Dockerfile` does `COPY requirements.txt` but no `requirements.txt` exists (deps are in `pyproject.toml`), so the `scraper` compose service won't build as-is. `*.bak` copies of Dockerfile/compose are leftovers. The compose `scraper` service also sets a non-matching `DATABASE_URL` scheme (`postgresql://`, app expects `postgresql+asyncpg://`).
+- `Dockerfile` (dev, `.[dev,apify]`) and `Dockerfile.app` (end user, `.[apify]`) both install `apify-client` (extra `[apify]`, `>=1.8,<4`); `docker-compose.app.yml` passes `APIFY_TOKEN`/`APIFY_ACTOR_ID` from `.env`. `*.bak` copies are leftovers.
 - `node_modules/` and `screenshots/` are empty dirs created for the container setup.

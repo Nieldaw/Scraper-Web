@@ -53,6 +53,9 @@ def test_package_contents_and_line_endings(tmp_path):
             "src/immo_ne_collector/web/static/tour.js",
             "src/immo_ne_collector/web/templates/base.html",
             "GUIDE_UTILISATEUR.md",
+            "mise_a_jour_quotidienne.bat",
+            "planifier_mise_a_jour.bat",
+            "scripts/daily_update.py",
         ):
             assert f"immo-collector/{needed}" in names, needed
         assert not [n for n in names if "__pycache__" in n or "egg-info" in n or "seed_demo" in n]
@@ -70,3 +73,33 @@ def test_windows_launcher_checks_docker_then_builds_then_opens_browser():
     )
     assert "/health" in bat  # n'ouvre le navigateur qu'une fois l'application prête
     assert all(ord(c) < 128 for c in bat)  # ASCII : pas de caractères mal rendus par cmd.exe
+
+
+def test_package_built_from_last_commit_not_from_local_experiments(tmp_path):
+    """Essais locaux (fichier non suivi, copie .bak avec un jeton…) : jamais dans le ZIP."""
+    stray = ROOT / "scripts" / "_essai_local_non_commite.py"
+    stray.write_text("JETON = 'secret'\n", encoding="utf-8")
+    try:
+        assert "scripts/_essai_local_non_commite.py" in build_package.uncommitted_changes()
+        archive = build_package.build(tmp_path / "pkg.zip")
+    finally:
+        stray.unlink()
+    with zipfile.ZipFile(archive) as z:
+        names = set(z.namelist())
+        main = z.read("immo-collector/src/immo_ne_collector/main.py")
+    assert "immo-collector/scripts/_essai_local_non_commite.py" not in names
+    assert not [n for n in names if n.endswith(".bak") or "flaresolverr" in n or "test_apify" in n]
+    assert main == build_package._git("show", "HEAD:src/immo_ne_collector/main.py")
+
+
+def test_scheduled_update_launcher_is_silent_and_starts_the_app_first():
+    bat = (ROOT / "mise_a_jour_quotidienne.bat").read_text(encoding="utf-8")
+    assert (
+        bat.index("docker info")
+        < bat.index("up -d")
+        < bat.index("exec -T app python scripts/daily_update.py")
+    )
+    assert "pause" not in bat.lower()  # tâche planifiée : aucune fenêtre ne doit attendre
+    plan = (ROOT / "planifier_mise_a_jour.bat").read_text(encoding="utf-8")
+    assert "schtasks /Create" in plan and "mise_a_jour_quotidienne.bat" in plan
+    assert all(ord(c) < 128 for c in bat + plan)
