@@ -173,6 +173,10 @@ Une erreur ? En haut de la page, **Annuler la dernière fusion** sépare de nouv
 comme avant. Les notes que vous avez écrites depuis la fusion sont conservées. On peut annuler plusieurs
 fusions à la suite, de la plus récente à la plus ancienne.
 
+Ce ne sont pas les mêmes biens ? **Ignorer cette paire** (en haut à droite de la paire) : elle ne vous sera
+plus proposée. Les paires ignorées sont listées tout en bas de la page, dans « Paires ignorées » ;
+**Rétablir** en refait une suggestion.
+
 **Sélection multiple** : chaque carte a une case à cocher en haut à droite. « Tout sélectionner (page) »
 coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en bas de l'écran :
 
@@ -213,7 +217,8 @@ Les badges sont neutres (gris) : le vert reste réservé aux biens *traités*.
 
 Cliquez sur une carte. Vous y trouvez prix, pièces, surface, type, vendeur, dates de première et dernière
 observation, la carte, et l'**historique** : chaque changement de prix, de titre ou d'agence constaté par une collecte y
-ajoute une ligne.
+ajoute une ligne. Un changement de prix porte un badge avec l'écart : **rouge** pour une baisse
+(ex. « ↓ -15'000 CHF (-1,2 %) »), **vert** pour une hausse.
 
 La **carte** montre un cercle centré sur la localité (le village lui-même, ou la commune), pas l'adresse
 exacte. Si la localité est inconnue, elle se rabat sur le centre du code postal.

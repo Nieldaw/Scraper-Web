@@ -51,6 +51,9 @@ from immo_ne_collector.services.duplicates import (
     REASON_LABELS,
     THRESHOLDS,
     find_duplicate_pairs,
+    ignore_pair,
+    list_ignored_pairs,
+    restore_pair,
 )
 from immo_ne_collector.services.exports import EXPORT_HEADERS, property_to_export_row
 from immo_ne_collector.services.filter_options import (
@@ -75,7 +78,9 @@ from immo_ne_collector.services.mandates import (
 from immo_ne_collector.services.property_history import (
     FIELD_LABELS,
     extract_agency_name,
+    format_chf,
     list_history,
+    price_change,
 )
 from immo_ne_collector.services.property_queries import (
     MAX_PAGE_SIZE,
@@ -129,7 +134,8 @@ def asset(path: str) -> str:
 
 
 templates.env.globals.update(
-    status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset
+    status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
+    price_change=price_change, format_chf=format_chf,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -931,6 +937,7 @@ async def duplicates_page(
     threshold = seuil if seuil in THRESHOLDS else DEFAULT_THRESHOLD
     pairs, total = await find_duplicate_pairs(session, threshold=threshold)
     last = await merges.last_merge(session)
+    ignored = await list_ignored_pairs(session)
     return _render(
         request,
         "doublons.html",
@@ -948,7 +955,11 @@ async def duplicates_page(
         thresholds=THRESHOLDS,
         max_pairs=MAX_PAIRS,
         last_merge=last,
-        done=done if done in ("merged", "undone") else None,
+        ignored=[
+            {"id": item.id, "score": item.score, "items": [item.first, item.second]}
+            for item in ignored
+        ],
+        done=done if done in ("merged", "undone", "ignored", "restored") else None,
         error=error,
         tz=LOCAL_TZ,
     )
@@ -971,6 +982,36 @@ async def duplicates_merge(
         await session.rollback()
         query["error"] = str(exc)
     return RedirectResponse(f"/doublons?{urlencode(query)}", status_code=303)
+
+
+@router.post("/doublons/ignorer")
+async def duplicates_ignore(
+    session: SessionDep,
+    first: Annotated[UUID, Form()],
+    second: Annotated[UUID, Form()],
+    score: Annotated[int | None, Form()] = None,
+    seuil: Annotated[int, Form()] = DEFAULT_THRESHOLD,
+):
+    """« Ignorer cette paire » : elle ne sera plus proposée (réversible avec « Rétablir »)."""
+    query = {"seuil": seuil}
+    try:
+        await ignore_pair(session, first, second, score=score)
+        query["done"] = "ignored"
+    except ValueError as exc:
+        await session.rollback()
+        query["error"] = str(exc)
+    return RedirectResponse(f"/doublons?{urlencode(query)}", status_code=303)
+
+
+@router.post("/doublons/retablir")
+async def duplicates_restore(
+    session: SessionDep,
+    ignored_id: Annotated[UUID, Form()],
+    seuil: Annotated[int, Form()] = DEFAULT_THRESHOLD,
+):
+    await restore_pair(session, ignored_id)
+    query = urlencode({"seuil": seuil, "done": "restored"})
+    return RedirectResponse(f"/doublons?{query}", status_code=303)
 
 
 @router.post("/doublons/annuler")

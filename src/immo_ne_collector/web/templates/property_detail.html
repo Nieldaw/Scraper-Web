@@ -108,12 +108,17 @@
 {% if history %}
 <ol class="timeline {{ CARD }} divide-y divide-border">
   {% for h in history %}
+  {% set change = price_change(h) %}
+  {% set is_price = h.field == "price" %}
   <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-3 text-sm">
     <time class="text-xs tabular-nums text-muted">{{ h.changed_at.strftime("%d.%m.%Y %H:%M") }}</time>
     <span class="tl-field font-medium text-fg">{{ field_labels.get(h.field, h.field) }}</span>
-    <span class="tl-old text-muted line-through">{{ h.old_value or "–" }}</span>
+    <span class="tl-old text-muted line-through{{ ' tabular-nums' if is_price }}">{{ (format_chf(h.old_value) if is_price else h.old_value) or "–" }}</span>
     <span class="text-muted" aria-hidden="true">→</span>
-    <span class="tl-new font-medium text-fg">{{ h.new_value or "–" }}</span>
+    <span class="tl-new font-medium text-fg{{ ' tabular-nums' if is_price }}">{{ (format_chf(h.new_value) if is_price else h.new_value) or "–" }}</span>
+    {% if change %}
+    <span class="price-change price-{{ change.direction }}">{{ badge(change.label ~ (" (" ~ change.percent_label ~ ")" if change.percent_label else ""), "danger" if change.direction == "down" else "success", TIPS["price_" ~ change.direction], "arrow-down" if change.direction == "down" else "arrow-up") }}</span>
+    {% endif %}
     {% if h.source %}<span class="text-xs text-muted">({{ h.source }})</span>{% endif %}
   </li>
   {% endfor %}

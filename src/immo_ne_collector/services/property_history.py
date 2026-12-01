@@ -1,6 +1,7 @@
 """Historique des modifications d'un bien : prix, titre, agence."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -90,3 +91,52 @@ async def list_history(session: AsyncSession, property_id: UUID) -> list[Propert
         .order_by(PropertyHistory.changed_at.desc(), PropertyHistory.field)
     )
     return list(result.scalars().all())
+
+
+def format_chf(value: Any) -> str | None:
+    """« 850000 » -> « 850'000 CHF » (valeur brute rendue telle quelle si illisible)."""
+    if value is None or value == "":
+        return None
+    try:
+        amount = Decimal(str(value))
+    except InvalidOperation:
+        return str(value)
+    return f"{amount:,.0f}".replace(",", "'") + " CHF"
+
+
+@dataclass(frozen=True)
+class PriceChange:
+    delta: Decimal
+    percent: Decimal | None
+
+    @property
+    def direction(self) -> str:
+        return "down" if self.delta < 0 else "up"
+
+    @property
+    def label(self) -> str:
+        """« -15'000 CHF » / « +20'000 CHF »."""
+        sign = "-" if self.delta < 0 else "+"
+        return sign + f"{abs(self.delta):,.0f}".replace(",", "'") + " CHF"
+
+    @property
+    def percent_label(self) -> str | None:
+        if self.percent is None:
+            return None
+        sign = "-" if self.percent < 0 else "+"
+        return f"{sign}{abs(self.percent):.1f} %".replace(".", ",")
+
+
+def price_change(entry: Any) -> PriceChange | None:
+    """Variation d'une ligne de prix ; None si ce n'est pas un prix ou s'il manque une valeur."""
+    if getattr(entry, "field", None) != "price":
+        return None
+    try:
+        old = Decimal(str(entry.old_value))
+        new = Decimal(str(entry.new_value))
+    except (InvalidOperation, TypeError):
+        return None
+    if old == new:
+        return None
+    percent = (new - old) / old * 100 if old else None
+    return PriceChange(delta=new - old, percent=percent)

@@ -169,6 +169,13 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   JSON de toutes les colonnes de B (`merged_snapshot`), les champs de A modifiés (`kept_before`) et les ids
   déplacés (`moved`). `undo_last_merge()` (la plus récente non annulée) recrée B avec le même id, lui rend ses
   lignes, retire le bloc de notes et remet A ; les sources ajoutées à A depuis la fusion sont gardées.
+- **Paires ignorées** (`ignored_duplicates`) : « Ignorer cette paire » sur `/doublons` enregistre les deux
+  ids rangés (`duplicates.pair_key`, plus petit d'abord, contrainte unique, `ON CONFLICT DO NOTHING`) ;
+  `find_duplicate_pairs` les écarte. FK `ON DELETE CASCADE` : la ligne disparaît avec l'un des biens (une
+  fusion supprime donc les paires ignorées du bien absorbé). « Rétablir » supprime la ligne.
+- **Variation de prix** (`property_history.price_change`) : pour une ligne `price` dont les deux valeurs sont
+  lisibles, écart signé et pourcentage ; la timeline de la fiche affiche un badge `danger` (baisse) ou
+  `success` (hausse) et les prix au format `1'250'000 CHF` (`format_chf`).
 - **Préférences** (`app_settings`, une ligne `id=1`) : `collect_time` (« HH:MM », heure de Zurich) et
   `notification_email`. Secrets et SMTP restent dans `.env`.
 - **Collecte planifiée** (`services/scheduler.py`) : toutes les 60 s, `run_if_due()` lance

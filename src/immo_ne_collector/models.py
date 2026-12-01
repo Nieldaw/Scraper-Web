@@ -236,3 +236,26 @@ class AppSettings(Base):
     notification_email: Mapped[str | None] = mapped_column(String(320))
     last_scheduled_run_on: Mapped[date | None] = mapped_column(Date)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IgnoredDuplicate(Base):
+    """Paire marquée « pas un doublon » sur /doublons : elle n'est plus proposée.
+
+    Les deux identifiants sont rangés (``property_a_id`` < ``property_b_id``) pour qu'une paire
+    n'ait qu'une ligne, quel que soit l'ordre d'affichage.
+    """
+
+    __tablename__ = "ignored_duplicates"
+    __table_args__ = (
+        UniqueConstraint("property_a_id", "property_b_id", name="uq_ignored_duplicate_pair"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    property_a_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    property_b_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    score: Mapped[int | None] = mapped_column(Integer)
+    ignored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

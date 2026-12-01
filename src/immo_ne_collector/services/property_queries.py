@@ -112,6 +112,11 @@ TOOLTIPS: dict[str, str] = {
     "titre, adresse, prix, surface, pièces) pour les comparer vous-même. Rien n'est fusionné.",
     "dup_score": "Similarité entre les deux biens, de 0 à 100 %. Elle combine titre et adresse "
     "(comparaison souple des mots) avec prix, surface, pièces, localité et type.",
+    "dup_ignore": "Ce n'est pas un doublon : la paire ne sera plus proposée. "
+    "Réversible avec « Rétablir », en bas de la page.",
+    "dup_restore": "Propose de nouveau cette paire si elle atteint le score minimal.",
+    "price_down": "Baisse de prix par rapport à la valeur précédente.",
+    "price_up": "Hausse de prix par rapport à la valeur précédente.",
     "dup_merge": "Garde ce bien et y rattache l'autre : ses annonces, son historique, "
     "ses brouillons et ses notes. L'autre fiche disparaît. Annulable avec « Annuler la dernière fusion ».",
     "dup_undo": "Sépare de nouveau les deux biens de la dernière fusion, exactement comme avant.",

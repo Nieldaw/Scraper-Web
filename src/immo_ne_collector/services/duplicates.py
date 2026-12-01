@@ -7,19 +7,26 @@ adresse + prix, surface, pièces, ville, type) dépasse un seuil. Rien n'est fus
 
 Seuls les biens d'une même localité (ville, sinon NPA) sont comparés : deux annonces de villes
 différentes ne décrivent pas le même bien, et cela évite de comparer toutes les paires.
+
+Une paire marquée « Ignorer cette paire » (table ``ignored_duplicates``) n'est plus proposée ;
+« Rétablir » la fait revenir.
 """
 
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import combinations
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from immo_ne_collector.models import Property
+from immo_ne_collector.models import IgnoredDuplicate, Property
 from immo_ne_collector.services.deduplication import ListingCandidate, score_pair
 
 DEFAULT_THRESHOLD = 80  # en %
@@ -89,10 +96,26 @@ def _bucket_key(row: Property) -> str | None:
     return None
 
 
+PairKey = tuple[uuid.UUID, uuid.UUID]
+
+
+def pair_key(a: uuid.UUID, b: uuid.UUID) -> PairKey:
+    """Clé d'une paire indépendante de l'ordre (plus petit identifiant d'abord)."""
+    return (a, b) if str(a) < str(b) else (b, a)
+
+
 def find_duplicate_pairs_in(
-    rows: list[Property], *, threshold: int = DEFAULT_THRESHOLD, limit: int = MAX_PAIRS
+    rows: list[Property],
+    *,
+    threshold: int = DEFAULT_THRESHOLD,
+    limit: int = MAX_PAIRS,
+    ignored: Collection[PairKey] = (),
 ) -> tuple[list[DuplicatePair], int]:
-    """Paires de score ≥ ``threshold`` %, triées par score décroissant. Retourne (paires, total)."""
+    """Paires de score ≥ ``threshold`` %, triées par score décroissant. Retourne (paires, total).
+
+    Les paires de ``ignored`` (clés ``pair_key``) sont écartées.
+    """
+    ignored = set(ignored)
     buckets: dict[str, list[tuple[Property, ListingCandidate]]] = defaultdict(list)
     for row in rows:
         key = _bucket_key(row)
@@ -102,6 +125,8 @@ def find_duplicate_pairs_in(
     found: list[DuplicatePair] = []
     for members in buckets.values():
         for (row_a, cand_a), (row_b, cand_b) in combinations(members, 2):
+            if ignored and pair_key(row_a.id, row_b.id) in ignored:
+                continue
             if _evidence(cand_a, cand_b) < MIN_EVIDENCE:
                 continue
             result = score_pair(cand_a, cand_b)
@@ -119,4 +144,55 @@ async def find_duplicate_pairs(
     session: AsyncSession, *, threshold: int = DEFAULT_THRESHOLD, limit: int = MAX_PAIRS
 ) -> tuple[list[DuplicatePair], int]:
     rows = list((await session.execute(select(Property))).scalars().all())
-    return find_duplicate_pairs_in(rows, threshold=threshold, limit=limit)
+    ignored = await ignored_pair_keys(session)
+    return find_duplicate_pairs_in(rows, threshold=threshold, limit=limit, ignored=ignored)
+
+
+async def ignored_pair_keys(session: AsyncSession) -> set[PairKey]:
+    rows = await session.execute(
+        select(IgnoredDuplicate.property_a_id, IgnoredDuplicate.property_b_id)
+    )
+    return {pair_key(a, b) for a, b in rows.all()}
+
+
+async def ignore_pair(
+    session: AsyncSession, a: uuid.UUID, b: uuid.UUID, *, score: int | None = None
+) -> None:
+    """Marque la paire comme « pas un doublon » (sans effet si elle l'est déjà)."""
+    if a == b:
+        raise ValueError("Une paire doit contenir deux biens différents.")
+    first, second = pair_key(a, b)
+    found = await session.execute(select(Property.id).where(Property.id.in_([first, second])))
+    if len(found.all()) != 2:
+        raise ValueError("L'un des deux biens n'existe plus : rechargez la page.")
+    await session.execute(
+        insert(IgnoredDuplicate)
+        .values(id=uuid.uuid4(), property_a_id=first, property_b_id=second, score=score)
+        .on_conflict_do_nothing(constraint="uq_ignored_duplicate_pair")
+    )
+    await session.commit()
+
+
+async def restore_pair(session: AsyncSession, ignored_id: uuid.UUID) -> None:
+    """Retire une paire de la liste des paires ignorées : elle peut de nouveau être proposée."""
+    await session.execute(delete(IgnoredDuplicate).where(IgnoredDuplicate.id == ignored_id))
+    await session.commit()
+
+
+@dataclass(frozen=True)
+class IgnoredPairView:
+    id: uuid.UUID
+    first: Property
+    second: Property
+    score: int | None
+
+
+async def list_ignored_pairs(session: AsyncSession) -> list[IgnoredPairView]:
+    first, second = aliased(Property), aliased(Property)
+    rows = await session.execute(
+        select(IgnoredDuplicate, first, second)
+        .join(first, first.id == IgnoredDuplicate.property_a_id)
+        .join(second, second.id == IgnoredDuplicate.property_b_id)
+        .order_by(IgnoredDuplicate.ignored_at.desc())
+    )
+    return [IgnoredPairView(row.id, a, b, row.score) for row, a, b in rows.all()]
