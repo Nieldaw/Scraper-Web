@@ -141,20 +141,57 @@ def asset(path: str) -> str:
 
 
 BRAND_DIR = STATIC_DIR / "brand"
+THEMES = ("light", "dark")
+# Fichiers de favicon/<thème>/ reconnus : (attribut rel, fichier, attributs en plus).
+FAVICON_FILES = (
+    ("icon", "favicon.ico", {"sizes": "any"}),
+    ("icon", "favicon-32x32.png", {"type": "image/png", "sizes": "32x32"}),
+    ("icon", "favicon-16x16.png", {"type": "image/png", "sizes": "16x16"}),
+    ("apple-touch-icon", "apple-touch-icon.png", {"sizes": "180x180"}),
+    ("manifest", "site.webmanifest", {}),
+)
+
+
+def _brand_file(relative: str) -> str | None:
+    return asset(f"brand/{relative}") if (BRAND_DIR / relative).is_file() else None
 
 
 def app_logo_url(logo: str | None) -> str | None:
     """URL du logo (fichier de web/static/brand/), ou None : icône par défaut."""
     name = Path(logo or "").name  # jamais de chemin : seulement un fichier du dossier brand
-    if not name or not (BRAND_DIR / name).is_file():
+    return _brand_file(name) if name else None
+
+
+def theme_logos() -> dict[str, str] | None:
+    """Logos par thème (brand/logo-light.svg, brand/logo-dark.svg) ; un seul sert aux deux."""
+    found = {t: _brand_file(f"logo-{t}.svg") for t in THEMES}
+    if not any(found.values()):
         return None
-    return asset(f"brand/{name}")
+    return {t: found[t] or found["dark" if t == "light" else "light"] for t in THEMES}
+
+
+def theme_favicons() -> list[dict]:
+    """Balises <link> d'icônes avec une URL par thème (brand/favicon/light|dark/…).
+
+    La page choisit l'URL du thème actif (script de base.html) et la change à chaque bascule.
+    """
+    links = []
+    for rel, name, extra in FAVICON_FILES:
+        urls = {t: _brand_file(f"favicon/{t}/{name}") for t in THEMES}
+        if not any(urls.values()):
+            continue
+        light = urls["light"] or urls["dark"]
+        dark = urls["dark"] or urls["light"]
+        links.append({"rel": rel, "light": light, "dark": dark, "attrs": extra})
+    return links
 
 
 _settings = get_settings()
 templates.env.globals.update(
     app_name=display_name(_settings),
     app_logo_url=app_logo_url(_settings.app_logo),
+    theme_logos=theme_logos(),
+    theme_favicons=theme_favicons(),
     status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
     price_change=price_change, format_chf=format_chf,
 )

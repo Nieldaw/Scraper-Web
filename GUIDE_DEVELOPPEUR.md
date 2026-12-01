@@ -190,10 +190,14 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   envoyé via smtplib (`email_sending.build_message` / `send_message_smtp`) à `notification_email`.
   Sujet : « <APP_NAME> – NE, VD : 5 nouveaux biens ». Rien si aucune adresse, pas de SMTP ou rien de
   nouveau ; le résultat est écrit dans le journal de la collecte. Uniquement vers l'adresse de l'utilisateur.
-- **Nom et logo** : `APP_NAME` (défaut « Immo Collector ») et `APP_LOGO` (nom d'un fichier de
-  `web/static/brand/`, jamais un chemin) sont lus au démarrage et exposés aux templates comme globales
-  Jinja `app_name` / `app_logo_url` (`web/routes.py`) : barre de navigation de `base.html`, `<title>`
-  de chaque page (`… – {{ app_name }}`), favicon. E-mails et Telegram utilisent le même nom via
+- **Nom et logo** : `APP_NAME` (défaut « Immo Collector ») est exposé aux templates (`app_name`) :
+  `<title>` de chaque page (`… – {{ app_name }}`), texte alternatif du logo. Fichiers de marque
+  détectés au démarrage dans `web/static/brand/` (`web/routes.py`) : `logo-light.svg` /
+  `logo-dark.svg` → `theme_logos` (deux `<img>`, `dark:hidden` / `hidden dark:block`, le nom en texte
+  disparaît) ; `favicon/<thème>/…` → `theme_favicons` (balises `<link>` avec `data-icon-light` /
+  `data-icon-dark`, `window.syncThemeIcons()` de `base.html` choisit l'URL au chargement et à chaque
+  bascule). Les SVG doivent avoir un `viewBox` (sinon ils ne se réduisent pas). Repli : `APP_LOGO`
+  (un fichier du dossier, jamais un chemin) → `app_logo_url`, petite icône à côté du nom. E-mails et Telegram utilisent le même nom via
   `config.display_name()` (préfixe d'alerte `[ERREUR] <APP_NAME>`, filtre Gmail à adapter si le nom change).
 - **Alerte d'erreur** (`notifications.notify_collection_errors`) : à la fin de chaque collecte du
   gestionnaire, les runs `daily_runs` démarrés depuis le début (sans les sous-runs, `top_level_runs`) en

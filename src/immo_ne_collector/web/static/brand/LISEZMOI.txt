@@ -1,11 +1,13 @@
-Logo de l'application
-=====================
+Logo et icônes de l'application
+===============================
 
-Déposez ici le fichier du logo (de préférence carré : logo.svg ou logo.png, 64x64 px ou plus),
-puis indiquez son nom dans le fichier .env :
+Fichiers détectés automatiquement (relancer l'application après un changement) :
 
-    APP_LOGO=logo.svg
+- logo-light.svg / logo-dark.svg : logo complet (nom compris) pour le mode clair / sombre,
+  affiché en haut à gauche à la place du nom. Le SVG doit avoir un attribut viewBox, sinon il
+  ne se réduit pas à la hauteur de la barre (environ 28 px).
+- favicon/light/ et favicon/dark/ : favicon.ico, favicon-16x16.png, favicon-32x32.png,
+  apple-touch-icon.png, site.webmanifest… L'icône de l'onglet suit le thème choisi.
 
-et relancez l'application. Il s'affiche à gauche du nom (APP_NAME) dans la barre de navigation
-et sert d'icône d'onglet. Sans APP_LOGO, ou si le fichier est introuvable, l'icône par défaut
-est utilisée.
+Le nom (onglet, e-mails, Telegram) vient de APP_NAME dans le fichier .env.
+Repli possible : APP_LOGO=logo.png (un seul fichier carré de ce dossier), affiché à côté du nom.

@@ -80,8 +80,16 @@ Sous macOS ou Linux : même principe avec Docker Desktop, puis `./start.sh` (arr
 ### Changer le nom ou le logo
 
 Le nom affiché en haut à gauche et dans l'onglet du navigateur vient de la ligne `APP_NAME=` du fichier
-`.env` (par ex. `APP_NAME=EstatePulse`). Pour un logo, déposez le fichier (carré, `logo.svg` ou
-`logo.png`) dans `src/immo_ne_collector/web/static/brand/` et ajoutez `APP_LOGO=logo.svg` au `.env`.
+`.env` (par ex. `APP_NAME=Immopulse`). Le logo et l'icône d'onglet se trouvent dans
+`src/immo_ne_collector/web/static/brand/` et suivent le thème clair/sombre :
+
+- `logo-light.svg` (mode clair) et `logo-dark.svg` (mode sombre) : logo complet, nom compris, affiché à
+  la place du nom en haut à gauche ;
+- `favicon/light/` et `favicon/dark/` : `favicon.ico`, `favicon-32x32.png`, `apple-touch-icon.png`,
+  `site.webmanifest`…
+
+Ils sont détectés automatiquement, sans réglage. À défaut, `APP_LOGO=logo.png` (un seul fichier carré
+du même dossier) affiche une petite icône à côté du nom.
 Ce nom est aussi utilisé dans les e-mails et les messages Telegram. Relancez ensuite l'application
 (`demarrer.bat`). Sans logo, l'icône par défaut reste affichée.
 

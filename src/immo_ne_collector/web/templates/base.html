@@ -15,13 +15,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
-  {% if app_logo_url %}<link rel="icon" href="{{ app_logo_url }}">{% endif %}
+  {% for f in theme_favicons %}
+  <link rel="{{ f.rel }}" href="{{ f.dark }}" data-icon-light="{{ f.light }}" data-icon-dark="{{ f.dark }}"{% for k, v in f.attrs.items() %} {{ k }}="{{ v }}"{% endfor %}>
+  {% else %}{% if app_logo_url %}<link rel="icon" href="{{ app_logo_url }}">{% endif %}
+  {% endfor %}
   <script>
     // Thème mémorisé appliqué AVANT l'affichage (pas de flash). Sombre par défaut.
+    // syncThemeIcons : favicon du thème actif (brand/favicon/light|dark), rappelée à chaque bascule.
+    window.syncThemeIcons = function () {
+      var theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+      document.querySelectorAll("link[data-icon-" + theme + "]").forEach(function (link) {
+        var href = link.getAttribute("data-icon-" + theme);
+        if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+      });
+    };
     (function () {
       var t = "dark";
       try { t = localStorage.getItem("theme") || (localStorage.getItem("immo-theme") === "light" ? "light" : "dark"); } catch (e) {}
       document.documentElement.classList.toggle("dark", t === "dark");
+      window.syncThemeIcons();
     })();
   </script>
   <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms"></script>
@@ -69,9 +81,14 @@
   <header class="sticky top-0 z-40 border-b border-border bg-surface">
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
       <a href="/" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}">
+        {% if theme_logos %}{# logo complet (nom compris) : une version par thème #}
+        <img src="{{ theme_logos.light }}" alt="{{ app_name }}" class="app-logo app-logo-light block h-7 w-auto dark:hidden">
+        <img src="{{ theme_logos.dark }}" alt="{{ app_name }}" class="app-logo app-logo-dark hidden h-7 w-auto dark:block">
+        {% else %}
         {% if app_logo_url %}<img src="{{ app_logo_url }}" alt="" class="app-logo h-8 w-8 rounded-lg object-contain">
         {% else %}<span class="grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface-2 text-accent">{{ icon("building") }}</span>{% endif %}
         <span class="app-name">{{ app_name }}</span>
+        {% endif %}
       </a>
 
       <nav class="hidden h-14 items-stretch gap-4 lg:flex" data-tour="sidebar" aria-label="Navigation principale">
@@ -170,6 +187,7 @@
         var dark = root.classList.toggle("dark");
         try { localStorage.setItem("theme", dark ? "dark" : "light"); localStorage.removeItem("immo-theme"); } catch (e) {}
         sync();
+        window.syncThemeIcons();
       });
       sync();
     })();
