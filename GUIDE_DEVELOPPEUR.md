@@ -190,6 +190,19 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   envoyé via smtplib (`email_sending.build_message` / `send_message_smtp`) à `notification_email`.
   Sujet : « Immo Collector – NE, VD : 5 nouveaux biens ». Rien si aucune adresse, pas de SMTP ou rien de
   nouveau ; le résultat est écrit dans le journal de la collecte. Uniquement vers l'adresse de l'utilisateur.
+- **Alerte d'erreur** (`notifications.notify_collection_errors`) : à la fin de chaque collecte du
+  gestionnaire, les runs `daily_runs` démarrés depuis le début (sans les sous-runs, `top_level_runs`) en
+  `FAILED` ou `PARTIAL`, ou un crash du gestionnaire, déclenchent un e-mail à `ERROR_NOTIFICATION_EMAIL`
+  (défaut `Yxdrasill@gmail.com`, vide = désactivé). Sujet : « [ERREUR] Immo Collector – NE : collecte en
+  échec | incomplète » (préfixe fixe pour un filtre Gmail) ; corps : problèmes `level=error` des
+  `stats.details`, `error` du run, nom du journal.
+- **Alertes de mandats** (`services/mandate_alerts.py`, `services/telegram.py`) : après **chaque étape**
+  (`scraping_manager._alert_mandates`), les biens apparus depuis le début de la collecte sont comparés
+  aux mandats actifs (`mandates._matches_criteria`) ; chaque paire nouvelle part sur Telegram
+  (`sendMessage` via httpx, texte brut, 1 message/s, 10 au maximum dont un récapitulatif) puis est
+  inscrite dans `mandate_alerts` (unique mandat+bien) pour ne jamais être renvoyée. Configuration :
+  `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` ; le jeton n'apparaît jamais dans les erreurs.
+  Boutons de test dans *Mon compte* (`/account/test-error-email`, `/account/test-telegram`).
 - **Import HTML** (*Configuration → Importer une page HTML*) : `services/html_import.py`.
 - **Historique** : `property_history` reçoit une ligne par changement de prix, titre ou agence ;
   `properties.is_processed` porte le statut « traité ».

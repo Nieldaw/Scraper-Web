@@ -48,6 +48,11 @@ services:
       # Collecte Homegate / ImmoScout24 via Apify (service payant) : facultatif.
       APIFY_TOKEN: ${APIFY_TOKEN:-}
       APIFY_ACTOR_ID: ${APIFY_ACTOR_ID:-ninhothedev/swiss-real-estate-scraper}
+      # Alertes : e-mail « [ERREUR] Immo Collector » si une collecte échoue (vide = désactivé),
+      # Telegram pour les nouveaux biens correspondant à un mandat (facultatif).
+      ERROR_NOTIFICATION_EMAIL: ${ERROR_NOTIFICATION_EMAIL-Yxdrasill@gmail.com}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     ports:
       # Accessible depuis ce PC uniquement (127.0.0.1), pas depuis le réseau local.
       - "127.0.0.1:8000:8000"

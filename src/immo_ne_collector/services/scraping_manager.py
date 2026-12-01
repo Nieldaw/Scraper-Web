@@ -11,8 +11,10 @@ Les étapes tournent l'une après l'autre dans des sous-processus (arguments en 
 pour ne pas bloquer le serveur web, et écrivent dans un même journal ``data/logs/collect_*.log``.
 Chaque étape inscrit son propre run dans ``daily_runs`` (page « Collectes »). Une seule collecte
 à la fois. Une étape en échec n'empêche pas la suivante (les sources sont indépendantes).
-À la fin, un résumé des nouveaux biens par canton part à l'adresse de notification de
-« Mon compte », si elle est renseignée (services/notifications.py).
+Après chaque étape, les nouveaux biens correspondant à un mandat actif sont signalés sur Telegram
+(services/mandate_alerts.py). À la fin, un résumé des nouveaux biens par canton part à l'adresse
+de notification de « Mon compte », et une alerte « [ERREUR] Immo Collector » part à
+``ERROR_NOTIFICATION_EMAIL`` si une étape a échoué (services/notifications.py).
 """
 
 from __future__ import annotations
@@ -130,41 +132,85 @@ async def collection_in_progress(session: AsyncSession) -> bool:
     return is_busy() or await running_collection(session) is not None
 
 
-async def _notify(log_path: Path, since: datetime, cantons: list[str]) -> None:
-    """Résumé par e-mail à l'adresse de notification (« Mon compte »), consigné dans le journal."""
-    from immo_ne_collector.services.notifications import notify_after_collection
-
-    try:
-        async with AsyncSessionLocal() as session:
-            result = await notify_after_collection(session, since, cantons=cantons)
-        line = f"Notification : {result.reason}" + (
-            f" ({result.subject})" if result.subject else ""
-        )
-        if result.detail:
-            line += f" – {result.detail}"
-    except Exception as exc:  # la collecte est faite : une notification ratée ne doit rien casser
-        line = f"Notification impossible : {type(exc).__name__}: {exc}"
+def _log(log_path: Path, line: str) -> None:
     with log_path.open("a", encoding="utf-8") as log_file:
         log_file.write(f"\n{line}\n")
 
 
+def _describe(label: str, result) -> str:
+    line = f"{label} : {result.reason}" + (f" ({result.subject})" if result.subject else "")
+    return line + (f" – {result.detail}" if result.detail else "")
+
+
+async def _alert_mandates(log_path: Path, since: datetime) -> None:
+    """Alerte Telegram immédiate pour les nouveaux biens qui correspondent à un mandat."""
+    from immo_ne_collector.services.mandate_alerts import alert_new_mandate_matches
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await alert_new_mandate_matches(session, since)
+        if result.reason in ("not_configured", "no_match"):
+            return
+        line = f"Alerte mandats (Telegram) : {result.reason}, {result.sent} message(s)"
+        line += f" pour {result.matches} bien(s)" + (f" – {result.detail}" if result.detail else "")
+    except Exception as exc:  # une alerte ratée ne doit pas interrompre la collecte
+        line = f"Alerte mandats impossible : {type(exc).__name__}: {exc}"
+    _log(log_path, line)
+
+
+async def _notify(
+    log_path: Path, since: datetime, cantons: list[str], crash: str | None = None
+) -> None:
+    """Résumé par e-mail (« Mon compte ») et alerte d'erreur, consignés dans le journal."""
+    from immo_ne_collector.services.notifications import (
+        notify_after_collection,
+        notify_collection_errors,
+    )
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await notify_after_collection(session, since, cantons=cantons)
+        line = _describe("Notification", result)
+    except Exception as exc:  # la collecte est faite : une notification ratée ne doit rien casser
+        line = f"Notification impossible : {type(exc).__name__}: {exc}"
+    _log(log_path, line)
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await notify_collection_errors(
+                session, since, cantons=cantons, crash=crash, log_name=log_path.name
+            )
+        line = None if result.reason == "no_error" else _describe("Alerte d'erreur", result)
+    except Exception as exc:
+        line = f"Alerte d'erreur impossible : {type(exc).__name__}: {exc}"
+    if line:
+        _log(log_path, line)
+
+
 async def _run_steps(steps: list[Step], log_path: Path, cantons: list[str] | None = None) -> None:
     since = datetime.now(UTC)
-    for step in steps:
-        started = datetime.now(UTC)
-        with log_path.open("ab") as log_file:
-            log_file.write(f"\n=== {started:%H:%M:%S} {step.label} ===\n".encode())
-            log_file.flush()
-            process = await asyncio.create_subprocess_exec(
-                *step.argv,
-                cwd=collection_jobs.ROOT,
-                stdout=log_file,
-                stderr=asyncio.subprocess.STDOUT,
-                stdin=asyncio.subprocess.DEVNULL,
-            )
-        # Consigne un échec en base si le processus meurt sans avoir enregistré son run.
-        await collection_jobs._watch(process, log_path, started)
-    await _notify(log_path, since, cantons or [])
+    crash = None
+    try:
+        for step in steps:
+            started = datetime.now(UTC)
+            with log_path.open("ab") as log_file:
+                log_file.write(f"\n=== {started:%H:%M:%S} {step.label} ===\n".encode())
+                log_file.flush()
+                process = await asyncio.create_subprocess_exec(
+                    *step.argv,
+                    cwd=collection_jobs.ROOT,
+                    stdout=log_file,
+                    stderr=asyncio.subprocess.STDOUT,
+                    stdin=asyncio.subprocess.DEVNULL,
+                )
+            # Consigne un échec en base si le processus meurt sans avoir enregistré son run.
+            await collection_jobs._watch(process, log_path, started)
+            await _alert_mandates(log_path, since)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        crash = f"{type(exc).__name__}: {exc}"
+        _log(log_path, f"Collecte interrompue : {crash}")
+    await _notify(log_path, since, cantons or [], crash)
 
 
 async def launch_collection(request: CollectionRequest) -> Path:

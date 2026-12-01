@@ -30,7 +30,14 @@ from immo_ne_collector.config import get_settings
 from immo_ne_collector.db import get_session
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
-from immo_ne_collector.services import email_generation, email_sending, merges, notifications
+from immo_ne_collector.services import (
+    email_generation,
+    email_sending,
+    mandate_alerts,
+    merges,
+    notifications,
+    telegram,
+)
 from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
@@ -841,6 +848,8 @@ async def prospection_send(
 ACCOUNT_MESSAGES = {
     "saved": "Préférences enregistrées.",
     "test_sent": "E-mail de test envoyé à {to}.",
+    "error_test_sent": "Alerte d'erreur de test envoyée à {to}.",
+    "telegram_sent": "Message de test envoyé sur Telegram.",
 }
 
 
@@ -857,6 +866,7 @@ async def account_page(
     smtp = email_sending.smtp_config_from_settings(settings)
     has_key = bool(email_generation.get_api_key())
     apify = apify_problem()
+    tg = telegram.telegram_config_from_settings(settings)
     services = [
         {
             "name": "Anthropic (brouillons d'e-mails)",
@@ -878,6 +888,13 @@ async def account_page(
             else "SMTP_HOST ou SMTP_FROM absent du .env : bouton « Envoyer » désactivé.",
         },
         {
+            "name": "Telegram (alertes de mandats)",
+            "ok": tg is not None,
+            "detail": "Bot configuré : alerte dès qu'un nouveau bien correspond à un mandat actif."
+            if tg
+            else "TELEGRAM_BOT_TOKEN ou TELEGRAM_CHAT_ID absent du .env.",
+        },
+        {
             "name": "Carte (geo.admin.ch)",
             "ok": settings.geocoding_enabled,
             "detail": "Activée (NPA et localité uniquement)."
@@ -895,6 +912,7 @@ async def account_page(
     return _render(
         request, "account.html", "account",
         services=services, prefs=prefs, smtp_ready=smtp is not None,
+        telegram_ready=tg is not None, error_email=notifications.error_recipient(),
         message=message or None, error=error,
     )  # fmt: skip
 
@@ -924,6 +942,25 @@ async def account_test_email(session: SessionDep):
         return RedirectResponse(f"/account?{urlencode({'error': str(exc)})}", status_code=303)
     query = urlencode({"done": "test_sent", "to": to})
     return RedirectResponse(f"/account?{query}", status_code=303)
+
+
+@router.post("/account/test-error-email")
+async def account_test_error_email():
+    try:
+        to = await notifications.send_test_error_email()
+    except email_sending.SendError as exc:
+        return RedirectResponse(f"/account?{urlencode({'error': str(exc)})}", status_code=303)
+    query = urlencode({"done": "error_test_sent", "to": to})
+    return RedirectResponse(f"/account?{query}", status_code=303)
+
+
+@router.post("/account/test-telegram")
+async def account_test_telegram():
+    try:
+        await mandate_alerts.send_test_message()
+    except telegram.TelegramError as exc:
+        return RedirectResponse(f"/account?{urlencode({'error': str(exc)})}", status_code=303)
+    return RedirectResponse("/account?done=telegram_sent", status_code=303)
 
 
 @router.get("/doublons", response_class=HTMLResponse)

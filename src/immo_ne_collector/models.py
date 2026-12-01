@@ -259,3 +259,22 @@ class IgnoredDuplicate(Base):
     )
     score: Mapped[int | None] = mapped_column(Integer)
     ignored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MandateAlert(Base):
+    """Correspondance mandat ↔ nouveau bien déjà signalée (Telegram) : jamais envoyée deux fois."""
+
+    __tablename__ = "mandate_alerts"
+    __table_args__ = (
+        UniqueConstraint("mandate_id", "property_id", name="uq_mandate_alert_pair"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    mandate_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("search_mandates.id", ondelete="CASCADE"), index=True
+    )
+    property_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    channel: Mapped[str] = mapped_column(String(20), default="telegram")
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

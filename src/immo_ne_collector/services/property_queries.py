@@ -128,6 +128,14 @@ TOOLTIPS: dict[str, str] = {
     "biens, avec les cantons dans le sujet. Rien n'est jamais envoyé aux vendeurs.",
     "pref_test_email": "Envoie un message d'essai à l'adresse de notification "
     "(réglages SMTP du .env).",
+    "alert_error_email": "Si une collecte échoue ou s'arrête en partie (site qui bloque…), un "
+    "e-mail dont le sujet commence par « [ERREUR] Immo Collector » part à cette adresse. "
+    "Modifiable avec ERROR_NOTIFICATION_EMAIL dans le .env.",
+    "alert_error_test": "Envoie une fausse alerte d'erreur, pratique pour créer la règle Gmail.",
+    "alert_telegram": "Dès qu'un nouveau bien correspond à un mandat actif, un message part sur "
+    "Telegram (une seule fois par bien et par mandat). Réglage : TELEGRAM_BOT_TOKEN et "
+    "TELEGRAM_CHAT_ID dans le .env.",
+    "alert_telegram_test": "Envoie un message d'essai à votre conversation Telegram.",
     "dup_threshold": "Score minimal affiché. 80 % montre plus de paires (avec des faux positifs) ; "
     "90 % et plus, surtout de vrais doublons.",
     "seller_agency": "Annonce publiée par une agence ou une entreprise (indiqué par le site).",

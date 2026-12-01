@@ -5,8 +5,12 @@ vide = aucun e-mail. Serveur : les réglages ``SMTP_*`` du ``.env`` (même confi
 bouton « Envoyer » de la prospection). Le sujet indique le ou les cantons concernés, ex.
 « Immo Collector – NE, VD : 5 nouveaux biens ».
 
-Ce message ne part que vers **votre propre adresse** : rien n'est jamais envoyé automatiquement
-aux vendeurs ou aux agences.
+Alerte d'erreur : si une étape de la collecte échoue (FAILED) ou n'aboutit qu'en partie
+(PARTIAL, ex. site qui bloque), un e-mail séparé part à ``ERROR_NOTIFICATION_EMAIL`` (config),
+avec un sujet commençant par « [ERREUR] Immo Collector » pour une règle de filtrage Gmail.
+
+Ces messages ne partent que vers **vos propres adresses** : rien n'est jamais envoyé
+automatiquement aux vendeurs ou aux agences.
 """
 
 from __future__ import annotations
@@ -20,7 +24,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from immo_ne_collector.models import Property
+from immo_ne_collector.config import get_settings
+from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.services import email_sending
 from immo_ne_collector.services.app_settings import get_app_settings
 from immo_ne_collector.services.email_sending import SmtpConfig
@@ -28,6 +33,9 @@ from immo_ne_collector.services.email_sending import SmtpConfig
 APP_URL = "http://localhost:8000"
 MAX_LISTED = 30
 UNKNOWN_CANTON = "?"
+ERROR_SUBJECT_PREFIX = "[ERREUR] Immo Collector"
+ERROR_STATUSES = ("FAILED", "PARTIAL")
+MAX_ERROR_TEXT = 1500
 
 
 @dataclass
@@ -157,3 +165,134 @@ async def send_test_email(
         send=send,
     )
     return prefs.notification_email
+
+
+# --- Alerte d'erreur de collecte --------------------------------------------------------------
+
+
+@dataclass
+class CollectionErrors:
+    runs: list[DailyRun] = field(default_factory=list)
+    crash: str | None = None  # exception du gestionnaire lui-même
+
+    def __bool__(self) -> bool:
+        return bool(self.runs or self.crash)
+
+
+def error_recipient() -> str | None:
+    return (get_settings().error_notification_email or "").strip() or None
+
+
+async def find_collection_errors(session: AsyncSession, since: datetime) -> CollectionErrors:
+    """Runs terminés en FAILED/PARTIAL depuis ``since`` (sans les sous-runs techniques)."""
+    from immo_ne_collector.services.run_diagnostics import top_level_runs
+
+    rows = (
+        (
+            await session.execute(
+                select(DailyRun).where(DailyRun.started_at >= since).order_by(DailyRun.started_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return CollectionErrors([r for r in top_level_runs(list(rows)) if r.status in ERROR_STATUSES])
+
+
+def _run_label(run: DailyRun) -> str:
+    stats = run.stats or {}
+    if stats.get("via") == "daily_update":
+        return "Rafraîchissement des biens"
+    sources = ", ".join(stats.get("sources") or [])
+    prefix = "Apify" if stats.get("via") == "apify" else "Collecte"
+    return f"{prefix} ({sources})" if sources else prefix
+
+
+def _clip(text: str) -> str:
+    text = text.strip()
+    return text if len(text) <= MAX_ERROR_TEXT else text[: MAX_ERROR_TEXT - 1] + "…"
+
+
+def build_error_subject(cantons: list[str], errors: CollectionErrors) -> str:
+    where = ", ".join(cantons) if cantons else "Romandie"
+    failed = errors.crash or any(r.status == "FAILED" for r in errors.runs)
+    what = "collecte en échec" if failed else "collecte incomplète"
+    return f"{ERROR_SUBJECT_PREFIX} – {where} : {what}"
+
+
+def build_error_body(errors: CollectionErrors, log_name: str | None = None) -> str:
+    lines = ["Bonjour,", "", "La dernière collecte a rencontré un problème :", ""]
+    if errors.crash:
+        lines += ["Le gestionnaire de collecte s'est arrêté :", _clip(errors.crash), ""]
+    for run in errors.runs:
+        stats = run.stats or {}
+        cantons = ", ".join(stats.get("cantons") or []) or "?"
+        lines.append(f"■ {_run_label(run)} – {cantons} – statut {run.status}")
+        for detail in stats.get("details") or []:
+            for issue in detail.get("issues") or []:
+                if issue.get("level") != "error":
+                    continue
+                where = f"{detail.get('source', '?')} {detail.get('canton', '')}".strip()
+                lines.append(f"  - [{where}] {issue.get('message', '')}")
+                if issue.get("hint"):
+                    lines.append(f"    Conseil : {issue['hint']}")
+        if run.error:
+            lines.append("  " + _clip(run.error).replace("\n", "\n  "))
+        lines.append("")
+    if log_name:
+        lines.append(f"Journal : data/logs/{log_name}")
+    lines += [
+        f"Détails : {APP_URL}/runs",
+        "",
+        "— Immo Collector (alerte automatique envoyée à votre propre adresse)",
+    ]
+    return "\n".join(lines)
+
+
+async def notify_collection_errors(
+    session: AsyncSession,
+    since: datetime,
+    *,
+    cantons: list[str] | None = None,
+    crash: str | None = None,
+    log_name: str | None = None,
+    config: SmtpConfig | None = None,
+    send: Callable | None = None,
+) -> NotificationResult:
+    """E-mail « [ERREUR] Immo Collector … » si une étape a échoué ; rien si tout va bien."""
+    to = error_recipient()
+    if not to:
+        return NotificationResult(False, "no_recipient")
+    errors = await find_collection_errors(session, since)
+    errors.crash = crash
+    if not errors:
+        return NotificationResult(False, "no_error")
+    config = config or email_sending.smtp_config_from_settings()
+    if config is None:
+        return NotificationResult(False, "not_configured")
+    subject = build_error_subject(sorted(cantons or []), errors)
+    try:
+        await send_email(to, subject, build_error_body(errors, log_name), config=config, send=send)
+    except email_sending.SendError as exc:
+        return NotificationResult(False, "smtp", subject, str(exc))
+    return NotificationResult(True, "sent", subject)
+
+
+async def send_test_error_email(
+    *, config: SmtpConfig | None = None, send: Callable | None = None
+) -> str:
+    """Alerte d'erreur fictive (pour régler la règle Gmail) ; retourne l'adresse. Lève SendError."""
+    to = error_recipient()
+    if not to:
+        raise email_sending.SendError(
+            "invalid_recipient", "ERROR_NOTIFICATION_EMAIL est vide dans le .env."
+        )
+    await send_email(
+        to,
+        f"{ERROR_SUBJECT_PREFIX} – test",
+        "Ceci est une alerte d'erreur de test d'Immo Collector : aucune collecte n'a échoué.\n"
+        "Les vraies alertes ont un sujet commençant par « [ERREUR] Immo Collector ».",
+        config=config,
+        send=send,
+    )
+    return to

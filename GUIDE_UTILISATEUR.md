@@ -329,6 +329,32 @@ Bon à savoir :
   restants seront relus le lendemain, en commençant par les moins récents.
 - Il ne démarre pas si une autre collecte est déjà en cours.
 
+### Alertes : erreurs par e-mail, mandats sur Telegram
+
+Deux alertes s'ajoutent au résumé quotidien (réglages visibles dans **Mon compte → Alertes**) :
+
+- **Erreur de collecte** : si une collecte échoue ou s'arrête en partie (site qui bloque, panne…), un
+  e-mail part à l'adresse d'alerte (par défaut Yxdrasill@gmail.com, modifiable avec
+  `ERROR_NOTIFICATION_EMAIL` dans le `.env`). Son sujet commence toujours par
+  **`[ERREUR] Immo Collector`** : dans Gmail, créez un filtre sur ce texte (étiquette, étoile…). Le
+  bouton **Tester l'alerte d'erreur** envoie un faux message pour régler le filtre. Nécessite SMTP.
+- **Mandats (Telegram)** : dès qu'une étape de collecte trouve un **nouveau** bien qui correspond à un
+  mandat actif, un message Telegram part tout de suite (titre, lieu, pièces, surface, prix, liens).
+  Chaque bien n'est signalé qu'une fois par mandat ; au-delà de 10 biens d'un coup, les derniers sont
+  regroupés dans un seul message. Les baisses de prix ne déclenchent pas d'alerte.
+
+Mettre en place Telegram (une seule fois) :
+
+1. Dans Telegram, ouvrez **@BotFather**, envoyez `/newbot` et suivez les questions ; il vous donne un
+   **jeton** (`123456789:ABC…`).
+2. Ouvrez la conversation avec votre nouveau bot et envoyez-lui un message (par ex. « bonjour »).
+3. Dans un navigateur, ouvrez `https://api.telegram.org/bot<JETON>/getUpdates` : le nombre après
+   `"chat":{"id":` est votre **identifiant de conversation**.
+4. Ajoutez au `.env` : `TELEGRAM_BOT_TOKEN=…` et `TELEGRAM_CHAT_ID=…`, puis relancez l'application.
+5. **Mon compte → Tester Telegram** : le message d'essai doit arriver.
+
+Ne partagez jamais le jeton du bot : il permet d'écrire en son nom.
+
 **Importer une page HTML** : pour un site que l'application ne sait pas lire seule (Homegate, ImmoScout24…),
 ouvrez la page de résultats dans votre navigateur, enregistrez-la (`Ctrl+S`), puis dans **Configuration →
 Importer une page HTML** choisissez le site, le canton et le fichier. Seules les annonces **à vendre** sont

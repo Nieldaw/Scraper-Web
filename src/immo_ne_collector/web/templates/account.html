@@ -34,6 +34,23 @@
 </form>
 {% endcall %}
 
+{% call section("Alertes") %}
+<form method="post" class="alerts {{ CARD }} grid gap-5 p-6 sm:grid-cols-2">
+  <div class="alert-error-email space-y-1.5">
+    <p class="{{ LABEL }}" data-tippy-content="{{ TIPS.alert_error_email }}">Erreurs de collecte (e-mail)</p>
+    <p class="text-sm text-fg">{{ error_email or "Désactivé" }}</p>
+    <p class="{{ HINT }}">Sujet « [ERREUR] Immo Collector … » quand une collecte échoue ou s'arrête en partie.{% if not smtp_ready %} Nécessite SMTP dans le .env.{% endif %}</p>
+    {{ button("Tester l'alerte d'erreur", icon_name="alert", disabled=not (smtp_ready and error_email), tip=TIPS.alert_error_test, attrs='formaction="/account/test-error-email"', cls="alert-test-error") }}
+  </div>
+  <div class="alert-telegram space-y-1.5">
+    <p class="{{ LABEL }}" data-tippy-content="{{ TIPS.alert_telegram }}">Mandats (Telegram)</p>
+    <p class="text-sm text-fg">{{ "Activé" if telegram_ready else "Non configuré" }}</p>
+    <p class="{{ HINT }}">Message immédiat dès qu'un nouveau bien correspond à un mandat actif.{% if not telegram_ready %} Ajoutez TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID au .env.{% endif %}</p>
+    {{ button("Tester Telegram", icon_name="send", disabled=not telegram_ready, tip=TIPS.alert_telegram_test, attrs='formaction="/account/test-telegram"', cls="alert-test-telegram") }}
+  </div>
+</form>
+{% endcall %}
+
 {% call section("Services connectés") %}
 <ul class="services {{ CARD }} divide-y divide-border">
   {% for s in services %}

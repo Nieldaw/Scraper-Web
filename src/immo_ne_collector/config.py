@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     # Collecte automatique à l'heure choisie dans « Mon compte » (services/scheduler.py).
     scheduler_enabled: bool = True
 
+    # E-mail d'alerte quand une collecte échoue ou n'aboutit qu'en partie (sujet commençant par
+    # « [ERREUR] Immo Collector », pour une règle Gmail). Vide = aucune alerte d'erreur.
+    error_notification_email: str | None = "Yxdrasill@gmail.com"
+
+    # Telegram (services/telegram.py) : alerte immédiate quand un nouveau bien correspond à un
+    # mandat. Jeton du bot (@BotFather) et identifiant de la conversation ; absents = désactivé.
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+
     # Collecte via l'API Apify (scripts/collect_apify_to_db.py).
     apify_token: str | None = None
     apify_actor_id: str = "ninhothedev/swiss-real-estate-scraper"
