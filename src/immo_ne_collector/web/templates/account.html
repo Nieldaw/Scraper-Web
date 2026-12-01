@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_components.html" import page_header, badge, section, CARD, HINT, CODE with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Mon compte – Immo Collector{% endblock %}
+{% block content %}
+{{ page_header("Mon compte", "Votre profil et l'état des services utilisés par l'application.") }}
+
+<section class="account-profile {{ CARD }} flex flex-wrap items-center gap-4 p-6">
+  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-base font-semibold text-accent" aria-hidden="true">C</span>
+  <div class="min-w-0 space-y-1">
+    <p class="text-base font-semibold text-fg">Collecteur</p>
+    <p class="text-sm text-muted">Utilisateur local : l'application tourne sur cet ordinateur (127.0.0.1), sans identifiant ni mot de passe.</p>
+  </div>
+</section>
+
+{% call section("Services connectés") %}
+<ul class="services {{ CARD }} divide-y divide-border">
+  {% for s in services %}
+  <li class="service flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 py-4">
+    <div class="min-w-0 space-y-1">
+      <p class="text-sm font-medium text-fg">{{ s.name }}</p>
+      <p class="{{ HINT }}">{{ s.detail }}</p>
+    </div>
+    {% if s.ok %}{{ badge("Actif", "accent", None, "check", focusable=False) }}{% else %}{{ badge("Non configuré", "neutral", None, "x", focusable=False) }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<p class="{{ HINT }}">Ces réglages se modifient dans le fichier <code class="{{ CODE }}">.env</code> à la racine de l'application, puis en relançant l'application. Les clés et mots de passe ne sont jamais affichés ici.</p>
+{% endcall %}
+{% endblock %}

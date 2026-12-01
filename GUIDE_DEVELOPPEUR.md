@@ -95,7 +95,7 @@ make run                        # uvicorn --reload → http://localhost:8000
 |---|---|---|
 | `DATABASE_URL` | doit être `postgresql+asyncpg://…` | `…@localhost:5432/immo_ne` |
 | `INACTIVE_AFTER_DAYS` | jours avant « plus disponible » | 7 |
-| `GEOCODING_ENABLED` | coordonnées via geo.admin.ch (code postal seul) | `true` |
+| `GEOCODING_ENABLED` | coordonnées via geo.admin.ch (NPA et localité) | `true` |
 | `ANTHROPIC_API_KEY` | clé API pour les e-mails | — |
 | `ANTHROPIC_MODEL` | modèle utilisé | `claude-opus-5-5` |
 | `EMAIL_SENDER_NAME`, `EMAIL_SENDER_AGENCY` | signature des e-mails | vides → `[Votre nom]`, `[Votre agence]` |
@@ -133,8 +133,18 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   (`verified`, `estimated` ou `null`), la carte affiche ✓ / ≈.
 - **Ventes uniquement** : `filter_collection_batch(..., transaction_type="sale")` rejette les locations,
   les offres indéterminées et les fiches au prix « par mois » (`detail_price_is_rent`).
-- **Géocodage** : après chaque collecte, seul le code postal est envoyé à geo.admin.ch
-  (`GEOCODING_ENABLED=false` pour couper).
+- **Géocodage** (`services/geocoding.py`) : après chaque collecte, le NPA et le nom de la localité sont
+  envoyés à geo.admin.ch (jamais l'adresse ni le titre). Ordre : `gazetteer` (lieu habité « Ort » ou
+  agglomération du même nom), puis `gg25` (commune), puis `zipcode`. On garde le candidat le plus proche du
+  centre du NPA (≤ 12 km, contre les homonymes). Le centre d'une zone postale peut tomber dans un lac
+  (NPA 2015 Areuse) : `zipcode` n'est plus qu'un dernier recours. Tout recalculer :
+  `python -m immo_ne_collector.services.geocoding --refresh`. `GEOCODING_ENABLED=false` pour couper.
+- **Vendeur** (`services/seller.py`) : la fiche Anibis expose le vendeur dans son JSON-LD
+  (`offers.seller.@type`) ; `anibis_enrichment.seller_fields` le range dans `raw_data` (`seller_type`,
+  `seller_name`, et `agency_name` pour une `Organization`). `seller_kind()` → `agency` / `private` /
+  `unknown`. Un compte `Person` au nom de société (« …Immo », « SA »…) compte comme agence. Les biens
+  collectés avant ce changement : `python3 scripts/backfill_seller_type.py [--dry-run]` (relit les fiches en
+  cache, sans réseau ni ligne d'historique).
 - **Import HTML** (*Configuration → Importer une page HTML*) : `services/html_import.py`.
 - **Historique** : `property_history` reçoit une ligne par changement de prix, titre ou agence ;
   `properties.is_processed` porte le statut « traité ».

@@ -61,6 +61,7 @@ class PropertyOut(BaseModel):
     status: str
     status_label: str
     image_url: str | None = None
+    seller_kind: str = "unknown"  # agency | private | unknown (services/seller.py)
     price_status: str | None = None  # "verified" (fiche) | "estimated" (page de résultats) | None
     is_processed: bool = False
     latitude: float | None = None

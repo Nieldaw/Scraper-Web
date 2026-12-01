@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_components.html" import page_header, button, badge, price, section, toast, table, empty_state, CARD, LINK, TEXTAREA, HINT, TR, TD, H2, TRANS, FOCUS, STATUS_TONES with context %}
+{% from "_components.html" import page_header, button, badge, seller_badge, price, section, toast, table, empty_state, CARD, LINK, TEXTAREA, HINT, TR, TD, H2, TRANS, FOCUS, STATUS_TONES with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ item.title or "Bien" }} – Immo Collector{% endblock %}
 {% block content %}
@@ -48,6 +48,7 @@
     {% endcall %}
     {% call row("Pièces") %}<span class="tabular-nums">{{ "%g"|format(item.rooms) if item.rooms is not none else "–" }}</span>{% endcall %}
     {% call row("Surface") %}<span class="tabular-nums">{{ item.living_area_m2 | round(0) | int if item.living_area_m2 is not none else "–" }} m²</span>{% endcall %}
+    {% call row("Vendeur") %}{{ seller_badge(seller_kind) }}{% endcall %}
     {% if agency %}{% call row("Agence", TIPS.agency) %}{{ agency }}{% endcall %}{% endif %}
     {% call row("Type") %}{{ item.property_type or "–" }}{% endcall %}
     {% call row("Vu pour la 1re fois") %}<span class="tabular-nums">{{ item.first_seen_at.strftime("%d.%m.%Y") }}</span>{% endcall %}
@@ -82,7 +83,7 @@
 
 {% if map_query or (item.latitude is not none and item.longitude is not none) %}
 {% call section("Localisation") %}
-<p class="{{ HINT }}">Centrée sur le code postal : position approximative.</p>
+<p class="{{ HINT }}">Position approximative : centre de la localité (ou du code postal à défaut), pas l'adresse exacte.</p>
 <div id="map" class="map overflow-hidden {{ CARD }}" data-query="{{ map_query }}"{% if item.latitude is not none and item.longitude is not none %} data-lat="{{ item.latitude }}" data-lon="{{ item.longitude }}"{% endif %} role="img" aria-label="Carte de {{ map_query }}"></div>
 {% endcall %}
 {% endif %}

@@ -35,6 +35,7 @@ from immo_ne_collector.services.property_queries import (
     search_properties,
     status_label,
 )
+from immo_ne_collector.services.seller import seller_kind
 
 router = APIRouter(prefix="/api")
 
@@ -57,6 +58,7 @@ def property_to_out(row: Property) -> PropertyOut:
         status=row.status,
         status_label=status_label(row.status),
         image_url=extract_image_url(row.raw_data),
+        seller_kind=seller_kind(row.raw_data),
         price_status=price_status_of(row.raw_data),
         price_status_label=PRICE_STATUS_LABELS.get(price_status_of(row.raw_data) or ""),
         is_processed=bool(row.is_processed),

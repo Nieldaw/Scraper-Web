@@ -51,8 +51,8 @@ strong, b { font-weight: 600; } /* 3 graisses seulement : 400, 500, 600 */
 .bulkbar.is-busy .bulk-actions { opacity: .5; pointer-events: none; }
 
 /* --- Navigation mobile (menu déroulant <details>) ------------------------------------------ */
-.nav-menu > summary { list-style: none; }
-.nav-menu > summary::-webkit-details-marker { display: none; }
+.nav-menu > summary, .profile-menu > summary { list-style: none; }
+.nav-menu > summary::-webkit-details-marker, .profile-menu > summary::-webkit-details-marker { display: none; }
 
 /* --- Curseurs doubles (formulaire de mandat) ----------------------------------------------- */
 .dual { position: relative; height: 1.5rem; }

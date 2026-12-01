@@ -13,6 +13,9 @@ from typing import Any
 _NEXT_DATA_RE = re.compile(
     r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
 )
+_LD_JSON_RE = re.compile(
+    r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.S
+)
 _ROOMS_IN_TEXT_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:pi[eè]ces?|pces?|p\b)", re.IGNORECASE)
 # Types de bien dont « Surface » est la surface habitable (sinon : surface de parcelle).
 _LIVING_AREA_PREFIXES = ("apartment", "house", "flat", "villa", "building")
@@ -34,6 +37,10 @@ class AnibisDetail:
     plot_area_raw: str | None = None
     address_raw: str | None = None
     property_prefix: str | None = None
+    # Vendeur déclaré dans les données structurées (schema.org) de la fiche :
+    # « organization » (agence, avec logo) ou « person » (compte personnel Anibis).
+    seller_type: str | None = None
+    seller_name: str | None = None
     extras: dict[str, Any] = field(default_factory=dict)
 
 
@@ -49,6 +56,26 @@ def _find_listing_node(next_data: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(data, dict) and isinstance(data.get("listing"), dict):
             return data["listing"]
     return None
+
+
+def _ld_seller(html_text: str) -> tuple[str | None, str | None]:
+    """(type, nom) du vendeur de l'offre principale (JSON-LD Product → offers → seller)."""
+    for block in _LD_JSON_RE.findall(html_text):
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        for node in data if isinstance(data, list) else [data]:
+            offers = node.get("offers") if isinstance(node, dict) else None
+            seller = offers.get("seller") if isinstance(offers, dict) else None
+            if not isinstance(seller, dict):
+                continue
+            kind = str(seller.get("@type") or "").lower()
+            if kind in {"organization", "person"}:
+                name = seller.get("name")
+                name = " ".join(name.split()) if isinstance(name, str) and name.strip() else None
+                return kind, name
+    return None, None
 
 
 def parse_anibis_detail(html_text: str) -> AnibisDetail:
@@ -86,6 +113,7 @@ def parse_anibis_detail(html_text: str) -> AnibisDetail:
         rooms_raw = title_match.group(1)
 
     is_living = (prefix or "").lower() in _LIVING_AREA_PREFIXES
+    seller_type, seller_name = _ld_seller(html_text)
     return AnibisDetail(
         listing_id=listing.get("listingID"),
         title=title,
@@ -97,4 +125,6 @@ def parse_anibis_detail(html_text: str) -> AnibisDetail:
         plot_area_raw=str(size_attr) if size_attr and not is_living else None,
         address_raw=address or None,
         property_prefix=prefix,
+        seller_type=seller_type,
+        seller_name=seller_name,
     )

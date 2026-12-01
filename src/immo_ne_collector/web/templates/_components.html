@@ -42,6 +42,8 @@ Aucun texte en dur : les libellés passent par les paramètres (valeurs par déf
 {# Statuts → ton de badge #}
 {% set STATUS_TONES = {"new": "accent", "modified": "warning", "inactive": "neutral", "active": "neutral"} %}
 {% set RUN_TONES = {"SUCCESS": "success", "WARNING": "warning", "PARTIAL": "warning", "FAILED": "danger", "RUNNING": "accent", "PASS": "success", "FAIL": "danger"} %}
+{# Vendeur (services/seller.py) → (libellé, icône). Ton neutre : le vert reste réservé à « Traité ». #}
+{% set SELLER_BADGES = {"agency": ("Agence", "building"), "private": ("Particulier", "user"), "unknown": ("Vendeur inconnu", "help")} %}
 {% set DRAFT_TONES = {"draft": "neutral", "validated": "accent", "sent": "success"} %}
 
 {# --- Bouton (ou lien en forme de bouton si href). attrs : attributs supplémentaires écrits tels
@@ -60,6 +62,12 @@ Aucun texte en dur : les libellés passent par les paramètres (valeurs par déf
 {# focusable=False dans un lien (carte) : l'infobulle reste au survol, sans élément focalisable imbriqué. #}
 {% macro badge(text, tone="neutral", tip=None, icon_name=None, cls="", focusable=True) -%}
 <span class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap {{ _TONES[tone] }} {{ cls }}"{% if tip %} data-tippy-content="{{ tip }}"{% if focusable %} tabindex="0"{% endif %}{% endif %}>{% if icon_name %}{{ icon(icon_name, 12) }}{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{# --- Badge vendeur : agence / particulier / inconnu ----------------------------------- #}
+{% macro seller_badge(kind, focusable=True) -%}
+{%- set label, ico = SELLER_BADGES.get(kind, SELLER_BADGES["unknown"]) -%}
+<span class="seller seller-{{ kind if kind in SELLER_BADGES else 'unknown' }}">{{ badge(label, "neutral", TIPS.get("seller_" ~ kind, TIPS.seller_unknown), ico, focusable=focusable) }}</span>
 {%- endmacro %}
 
 {# --- Prix au format suisse : 1'250'000 CHF ---------------------------------------------- #}
@@ -204,6 +212,7 @@ Aucun texte en dur : les libellés passent par les paramètres (valeurs par déf
         {% if p.first_seen_at %}<span class="inline-flex items-center gap-1">{{ icon("calendar", 12) }}{{ seen_label }} {{ p.first_seen_at.strftime("%d.%m.%Y") }}</span>{% endif %}
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        {{ seller_badge(p.seller_kind, focusable=False) }}
         {% for s in p.sources %}{{ badge(s, "neutral") }}{% endfor %}
         {% if p.is_processed %}<span class="badge-processed">{{ badge(processed_label, "success", TIPS.processed, "check", focusable=False) }}</span>{% endif %}
       </div>

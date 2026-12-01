@@ -67,20 +67,20 @@
 <body class="min-h-screen bg-bg font-sans text-sm leading-relaxed text-fg antialiased">
   <header class="sticky top-0 z-40 border-b border-border bg-surface">
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-      <a href="/" class="inline-flex items-center gap-2 rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}">
+      <a href="/" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}">
         <span class="grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface-2 text-accent">{{ icon("building") }}</span>
         Immo Collector
       </a>
 
-      <nav class="hidden h-14 items-stretch gap-5 lg:flex" data-tour="sidebar" aria-label="Navigation principale">
+      <nav class="hidden h-14 items-stretch gap-4 lg:flex" data-tour="sidebar" aria-label="Navigation principale">
         {% for key, href, label, ico in NAV %}
         <a href="{{ href }}"{% if key == "properties" %} data-tour="nav-properties"{% endif %}
-           class="-mb-px inline-flex items-center border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active == key else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+           class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active == key else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
 
       <div class="ml-auto flex items-center gap-2">
-        <form class="relative hidden xl:block" action="/properties" method="get" role="search" data-tour="search">
+        <form class="relative hidden 2xl:block" action="/properties" method="get" role="search" data-tour="search">
           <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{{ icon("search") }}</span>
           <input type="search" name="q" placeholder="Rechercher un bien, une ville…" aria-label="Rechercher" class="{{ INPUT }} w-64 pl-10">
         </form>
@@ -88,7 +88,19 @@
         <button type="button" class="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}" data-theme-toggle aria-pressed="true" aria-label="Passer en mode clair" data-tippy-content="{{ TIPS.theme }}">
           <span class="hidden dark:inline">{{ icon("sun") }}</span><span class="dark:hidden">{{ icon("moon") }}</span>
         </button>
-        <details class="nav-menu relative lg:hidden">
+        <details class="profile-menu relative" data-close-outside>
+          <summary class="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full border border-border bg-surface-2 text-sm font-semibold text-accent hover:border-accent/40 {{ TRANS }} {{ FOCUS }}" aria-label="Profil : Collecteur" data-tippy-content="{{ TIPS.profile }}">C</summary>
+          <div class="absolute right-0 top-12 w-64 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
+            <div class="flex items-center gap-3 border-b border-border px-3 pb-3 pt-2">
+              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-sm font-semibold text-accent" aria-hidden="true">C</span>
+              <span class="min-w-0"><span class="block text-sm font-medium text-fg">Collecteur</span>
+                <span class="block text-xs text-muted">Utilisateur local, sans connexion</span></span>
+            </div>
+            <a href="/account" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == 'account' else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}">{{ icon("user") }}Gérer le compte</a>
+            <a href="/settings" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}">{{ icon("cog") }}Configuration</a>
+          </div>
+        </details>
+        <details class="nav-menu relative lg:hidden" data-close-outside>
           <summary class="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}" aria-label="Menu">{{ icon("menu", 20) }}</summary>
           <div class="absolute right-0 top-12 w-64 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
             <form action="/properties" method="get" role="search" class="p-2">
@@ -124,6 +136,21 @@
       nodes.forEach(function (el) { el.setAttribute("data-tippy-ready", ""); });
     }
     if (window.htmx) htmx.onLoad(initTooltips); else document.addEventListener("DOMContentLoaded", function () { initTooltips(); });
+
+    // Menus déroulants (<details data-close-outside>) : fermés au clic à l'extérieur ou par Échap.
+    document.addEventListener("click", function (event) {
+      document.querySelectorAll("details[data-close-outside][open]").forEach(function (d) {
+        if (!d.contains(event.target)) d.removeAttribute("open");
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      document.querySelectorAll("details[data-close-outside][open]").forEach(function (d) {
+        d.removeAttribute("open");
+        var summary = d.querySelector("summary");
+        if (summary && d.contains(document.activeElement)) summary.focus();
+      });
+    });
 
     // Bascule de thème : classe « dark » sur <html>, choix gardé dans localStorage["theme"].
     (function () {

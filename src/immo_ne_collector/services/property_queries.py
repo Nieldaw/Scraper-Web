@@ -114,6 +114,11 @@ TOOLTIPS: dict[str, str] = {
     "(comparaison souple des mots) avec prix, surface, pièces, localité et type.",
     "dup_threshold": "Score minimal affiché. 80 % montre plus de paires (avec des faux positifs) ; "
     "90 % et plus, surtout de vrais doublons.",
+    "seller_agency": "Annonce publiée par une agence ou une entreprise (indiqué par le site).",
+    "seller_private": "Annonce publiée depuis un compte personnel, sans nom de société : "
+    "probablement un particulier. À confirmer en lisant l'annonce.",
+    "seller_unknown": "Le site n'indique pas qui vend : fiche non lue ou information absente. "
+    "Ce n'est pas forcément un particulier.",
     "select": "Sélectionner ce bien pour une action groupée.",
     "select_page": "Sélectionne tous les biens de la page affichée.",
     "bulk_processed": "Marque les biens sélectionnés comme traités. Réversible.",
@@ -128,6 +133,7 @@ TOOLTIPS: dict[str, str] = {
     # Interface générale
     "theme": "Basculer entre le mode clair et le mode sombre. Le choix est mémorisé sur ce navigateur.",
     "tour": "Relance la visite guidée de l'interface.",
+    "profile": "Votre profil : Collecteur. Ouvre le menu du compte.",
     # Fiche d'un bien
     "btn_processed": "Retire ce bien de la liste « Non traités ». Réversible à tout moment.",
     "btn_unprocessed": "Remet ce bien dans la liste « Non traités ».",

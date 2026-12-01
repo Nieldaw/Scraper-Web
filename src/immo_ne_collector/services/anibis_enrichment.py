@@ -51,6 +51,18 @@ def find_cached_detail(url: str, cache_dir: Path, max_age_hours: float) -> Path 
     return None
 
 
+def seller_fields(seller_type: str | None, seller_name: str | None) -> dict[str, str]:
+    """Clés raw_data du vendeur. Une agence (organization) renseigne aussi ``agency_name``."""
+    fields: dict[str, str] = {}
+    if seller_type:
+        fields["seller_type"] = seller_type
+    if seller_name:
+        fields["seller_name"] = seller_name
+        if seller_type == "organization":
+            fields["agency_name"] = seller_name
+    return fields
+
+
 def _apply_detail(listing: NormalizedListing, html_text: str) -> NormalizedListing:
     detail = parse_anibis_detail(html_text)
     raw = dict(listing.raw_data)
@@ -64,6 +76,7 @@ def _apply_detail(listing: NormalizedListing, html_text: str) -> NormalizedListi
         raw["plot_area_m2"] = str(normalize_area_m2(detail.plot_area_raw))
     if detail.price_is_rent:
         raw["detail_price_is_rent"] = True
+    raw.update(seller_fields(detail.seller_type, detail.seller_name))
 
     update = {
         "title": normalize_title(detail.title) or listing.title,

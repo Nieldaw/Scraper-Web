@@ -97,10 +97,14 @@ Vous pouvez relancer une collecte quand vous voulez (par exemple chaque matin) p
 La barre du haut donne accès à toutes les pages. Sur un petit écran, elles sont dans le menu ☰ en haut à
 droite. Elle contient aussi :
 
-- une **recherche rapide**, qui ouvre la page *Propriétés* filtrée sur le texte saisi ;
+- une **recherche rapide** (grands écrans), qui ouvre la page *Propriétés* filtrée sur le texte saisi ;
 - le bouton **?**, qui relance la visite guidée ;
 - le bouton **soleil / lune**, qui bascule entre le mode sombre (par défaut) et le mode clair. Votre choix
-  est retenu par le navigateur.
+  est retenu par le navigateur ;
+- l'**avatar « C »** (Collecteur), tout à droite : son menu mène à **Gérer le compte** et à *Configuration*.
+  La page *Mon compte* rappelle votre profil (utilisateur local, sans mot de passe) et indique quels services
+  sont actifs : Anthropic (brouillons), Apify, envoi d'e-mails, carte, OCR. Elle n'affiche jamais vos clés ;
+  pour changer un réglage, modifiez le fichier `.env` puis relancez l'application.
 
 Survolez (ou sélectionnez au clavier) un bouton, un statut, un onglet ou un filtre : une **infobulle**
 explique à quoi il sert.
@@ -167,6 +171,16 @@ coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en
 
 La sélection ne porte que sur la page affichée : changer de filtre ou de page la vide.
 
+**Badge vendeur** (en bas de chaque carte, et dans la fiche) :
+
+- **Agence** : l'annonce est publiée par une agence ou une entreprise, d'après le site ;
+- **Particulier** : publiée depuis un compte personnel qui ne porte pas de nom de société. C'est *probable*,
+  pas garanti : vérifiez en lisant l'annonce ;
+- **Vendeur inconnu** : le site ne le dit pas (fiche non lue, ou information absente). Ce n'est **pas**
+  forcément un particulier.
+
+Les badges sont neutres (gris) : le vert reste réservé aux biens *traités*.
+
 **Petite pastille à côté du prix :**
 
 - ✓ *vérifié* : le prix a été lu sur la fiche de l'annonce, on peut s'y fier.
@@ -176,9 +190,12 @@ La sélection ne porte que sur la page affichée : changer de filtre ou de page 
 
 ### La fiche d'un bien
 
-Cliquez sur une carte. Vous y trouvez prix, pièces, surface, type, dates de première et dernière observation,
-la carte, et l'**historique** : chaque changement de prix, de titre ou d'agence constaté par une collecte y
+Cliquez sur une carte. Vous y trouvez prix, pièces, surface, type, vendeur, dates de première et dernière
+observation, la carte, et l'**historique** : chaque changement de prix, de titre ou d'agence constaté par une collecte y
 ajoute une ligne.
+
+La **carte** montre un cercle centré sur la localité (le village lui-même, ou la commune), pas l'adresse
+exacte. Si la localité est inconnue, elle se rabat sur le centre du code postal.
 
 En bas, le tableau des **annonces sources** : un même bien peut être publié sur plusieurs sites. Les doublons
 probables sont regroupés, mais prudemment : en cas de doute, deux annonces restent séparées. Chaque ligne a un

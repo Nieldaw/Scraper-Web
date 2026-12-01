@@ -10,8 +10,10 @@ from immo_ne_collector.scrapers.base import RawListing
 from immo_ne_collector.services.collection import collect_and_normalize
 from immo_ne_collector.services.geocoding import (
     geocode_missing_properties,
+    geocode_place,
     geocode_postal_code,
     parse_search_response,
+    pick_place,
 )
 from immo_ne_collector.services.persistence import persist_collection_batch
 
@@ -38,6 +40,73 @@ async def test_geocode_sends_only_postal_code():
     assert len(seen) == 1
     assert seen[0].url.params["searchText"] == "1920" and seen[0].url.params["origins"] == "zipcode"
     assert "api3.geo.admin.ch" in str(seen[0].url)
+
+
+# Réponses réelles (abrégées) de geo.admin.ch pour Areuse, NPA 2015 : le centre de la zone postale
+# tombe dans le lac de Neuchâtel, le lieu habité « Areuse » est sur la rive.
+ZIP_2015 = {"results": [{"attrs": {"label": "<b>2015 - Areuse</b>", "lat": 46.9401, "lon": 6.8955}}]}
+GAZ_AREUSE = {
+    "results": [
+        {"attrs": {"label": "<i>Ausfahrt</i> <b>Areuse</b> (NE) - Boudry", "lat": 46.9585, "lon": 6.8599}},
+        {"attrs": {"label": "<i>Ort</i> <b>Areuse</b> (NE) - Boudry", "lat": 46.9576, "lon": 6.8566}},
+    ]
+}
+GAZ_NEUCHATEL = {
+    "results": [{"attrs": {"label": "<b>Neuchâtel\n</b> (NE) - Neuchâtel", "lat": 46.995, "lon": 6.93}}]
+}
+GG25_HOMONYMES = {
+    "results": [
+        {"attrs": {"label": "<b>Corcelles (BE)</b>", "lat": 47.28, "lon": 7.45}},
+        {"attrs": {"label": "<b>Corcelles-près-Payerne (VD)</b>", "lat": 46.83, "lon": 6.96}},
+    ]
+}
+
+
+def test_pick_place_localite_commune_et_homonymes():
+    near = (46.9401, 6.8955)
+    # « Ort » et nom identique ; la sortie d'autoroute homonyme est ignorée.
+    assert pick_place(GAZ_AREUSE, "gazetteer", "Areuse", near) == (46.9576, 6.8566)
+    # Agglomération sans type, accents et casse indifférents.
+    assert pick_place(GAZ_NEUCHATEL, "gazetteer", "neuchatel", (46.99, 6.94)) == (46.995, 6.93)
+    # Commune homonyme trop loin du NPA (> 12 km) : refusée.
+    assert pick_place(GG25_HOMONYMES, "gg25", "Corcelles", (46.95, 6.88)) is None
+    assert pick_place(GG25_HOMONYMES, "gg25", "Corcelles", None) == (47.28, 7.45)
+
+
+async def test_geocode_place_prefere_la_localite_au_centre_du_npa():
+    seen = []
+
+    def handler(request):
+        origin = request.url.params["origins"]
+        seen.append((origin, request.url.params["searchText"]))
+        return httpx.Response(200, json={"zipcode": ZIP_2015, "gazetteer": GAZ_AREUSE}.get(origin, {}))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await geocode_place(client, "2015", "Areuse") == (46.9576, 6.8566)
+        # Localité inconnue : on garde le centre du NPA.
+        assert await geocode_place(client, "2015", "Ailleurs") == (46.9401, 6.8955)
+    # Seuls le NPA et le nom de la localité sont envoyés.
+    assert {text for _, text in seen} == {"2015", "Areuse", "Ailleurs"}
+
+
+@pytest.mark.db
+async def test_geocode_refresh_recalcule_les_biens_deja_places():
+    await persist_collection_batch(await collect_and_normalize(_Fake("r1", city="Areuse", npa="2015")))
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(select(Property))).scalar_one()
+        row.latitude, row.longitude = 46.9401, 6.8955  # ancien point, dans le lac
+        await session.commit()
+
+    def handler(request):
+        origin = request.url.params["origins"]
+        return httpx.Response(200, json={"zipcode": ZIP_2015, "gazetteer": GAZ_AREUSE}.get(origin, {}))
+
+    async with AsyncSessionLocal() as session:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            assert await geocode_missing_properties(session, client=client) == 0  # déjà placé
+            assert await geocode_missing_properties(session, client=client, refresh=True) == 1
+        row = (await session.execute(select(Property))).scalar_one()
+    assert (row.latitude, row.longitude) == (46.9576, 6.8566)
 
 
 class _Fake:
@@ -71,7 +140,7 @@ async def test_geocode_missing_properties_updates_all_with_same_npa():
     calls = []
 
     def handler(request):
-        calls.append(1)
+        calls.append(request.url.params["origins"])
         return httpx.Response(200, json=MARTIGNY)
 
     async with AsyncSessionLocal() as session:
@@ -79,7 +148,9 @@ async def test_geocode_missing_properties_updates_all_with_same_npa():
             updated = await geocode_missing_properties(session, client=client)
         rows = (await session.execute(select(Property))).scalars().all()
     assert updated == len(rows) and all(r.latitude == 46.106361 for r in rows)
-    assert len(calls) == 1  # une requête par code postal distinct
+    # Une seule recherche par couple (NPA, localité) : NPA puis gazetteer et gg25 sans résultat
+    # portant le nom « Martigny » → repli sur le centre du NPA.
+    assert len(calls) == 3
 
 
 @pytest.mark.db

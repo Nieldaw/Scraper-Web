@@ -29,6 +29,7 @@ Collection and export are driven by CLI scripts in `scripts/` (not Typer entry p
 - `export_csv.py`, `summarize_quality_report.py`, `run_mandate.py`
 - `collect_apify_to_db.py [--platform homegate|immoscout] --cantons NE --max-items 20 [--from-json F] [--dry-run] [--record-run]` – Apify actor → same normalize/filter/persist chain (`services/apify_import.py`), cost logged in `apify_usage`; `--record-run` writes a `daily_runs` row
 - `generate_emails.py` – Anthropic-generated drafts in `email_drafts`
+- `backfill_seller_type.py [--dry-run]` – fills `raw_data.seller_type`/`seller_name`/`agency_name` from cached Anibis detail pages (agency/private/unknown badge, `services/seller.py`)
 - `seed_mock_drafts.py [--delete]` – 3 hand-written mock drafts (one per status) to preview /prospection without an API key
 
 Outputs go to `data/exports/` (global) and `data/exports/by_canton/<CANTON>/` (master, nouveaux, modifies, inactifs, ventes, locations, deduplication_report, quality_report). HTML is cached in `data/cache/html/`.

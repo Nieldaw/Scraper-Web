@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from immo_ne_collector.api.routes import mandate_create_to_criteria, property_to_out
+from immo_ne_collector.config import get_settings
 from immo_ne_collector.db import get_session
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
@@ -97,6 +98,7 @@ from immo_ne_collector.services.scraping_manager import (
     collection_in_progress,
     launch_collection,
 )
+from immo_ne_collector.services.seller import seller_kind
 from immo_ne_collector.services.source_config import ROMANDY_CANTONS
 
 BASE_DIR = Path(__file__).parent
@@ -138,7 +140,7 @@ STATUS_TABS = (
     ("modified", "Modifiés"),
     ("inactive", "Plus disponible"),
 )
-SOON_PAGES = {"analysis": "Analysis", "chat": "Chat", "account": "User & Account"}
+SOON_PAGES = {"analysis": "Analysis", "chat": "Chat"}
 PAGE_SIZE = 24
 
 
@@ -373,6 +375,7 @@ async def property_detail(property_id: UUID, request: Request, session: SessionD
         amenities=extract_amenities(row.title, *(l.description for l in listings)),
         gallery=extract_image_urls(row.raw_data) or [],
         agency=extract_agency_name(row.raw_data),
+        seller_kind=seller_kind(row.raw_data),
         sitn_label=sitn_status_label(row.sitn_status),
         map_query=", ".join(p for p in (row.postal_code, row.city) if p),
         listing_agencies={str(l.id): extract_agency_name(l.raw_data) for l in listings},
@@ -826,6 +829,49 @@ async def prospection_send(
     if draft is None:
         raise HTTPException(status_code=404, detail="Brouillon introuvable")
     return RedirectResponse(f"/prospection?status={target}&notice=sent", status_code=303)
+
+
+@router.get("/account", response_class=HTMLResponse)
+async def account_page(request: Request):
+    """Profil local et état des services connectés (lecture seule, aucun secret affiché)."""
+    settings = get_settings()
+    smtp = email_sending.smtp_config_from_settings(settings)
+    has_key = bool(email_generation.get_api_key())
+    apify = apify_problem()
+    services = [
+        {
+            "name": "Anthropic (brouillons d'e-mails)",
+            "ok": has_key,
+            "detail": "Clé API présente." if has_key else "ANTHROPIC_API_KEY absente du .env.",
+        },
+        {
+            "name": "Apify (Homegate, ImmoScout24)",
+            "ok": apify is None,
+            "detail": f"Prêt, acteur {settings.apify_actor_id}."
+            if apify is None
+            else apify[:1].upper() + apify[1:] + ".",
+        },
+        {
+            "name": "Envoi d'e-mails (SMTP)",
+            "ok": smtp is not None,
+            "detail": f"Expéditeur {smtp.sender} via {smtp.host}:{smtp.port}."
+            if smtp
+            else "SMTP_HOST ou SMTP_FROM absent du .env : bouton « Envoyer » désactivé.",
+        },
+        {
+            "name": "Carte (geo.admin.ch)",
+            "ok": settings.geocoding_enabled,
+            "detail": "Activée (NPA et localité uniquement)."
+            if settings.geocoding_enabled
+            else "Désactivée (GEOCODING_ENABLED=false).",
+        },
+        {
+            "name": "OCR des photos",
+            "ok": settings.ocr_enabled,
+            "detail": "Activé." if settings.ocr_enabled else "Désactivé (OCR_ENABLED=false).",
+        },
+    ]
+    return _render(request, "account.html", "account", services=services)
 
 
 @router.get("/doublons", response_class=HTMLResponse)
