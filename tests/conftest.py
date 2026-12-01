@@ -42,6 +42,7 @@ TEST_DATABASE_URL = _resolve_test_url()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["GEOCODING_ENABLED"] = "false"  # jamais de réseau dans les tests
 os.environ["OCR_ENABLED"] = "false"  # ni téléchargement de photos
+os.environ["SCHEDULER_ENABLED"] = "false"  # pas de collecte planifiée pendant les tests
 os.environ["SMTP_HOST"] = ""  # ni envoi d'e-mail réel (les tests injectent leur config)
 get_settings.cache_clear()
 
@@ -49,7 +50,8 @@ from immo_ne_collector.db import AsyncSessionLocal, Base, engine  # noqa: E402
 from immo_ne_collector import models  # noqa: E402,F401  (enregistre les tables sur Base)
 
 TRUNCATE_SQL = text(
-    "TRUNCATE TABLE source_listings, properties, search_mandates, daily_runs, apify_usage RESTART IDENTITY CASCADE"
+    "TRUNCATE TABLE source_listings, properties, search_mandates, daily_runs, apify_usage, "
+    "merge_history, app_settings RESTART IDENTITY CASCADE"
 )
 
 

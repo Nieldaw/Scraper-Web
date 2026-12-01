@@ -30,10 +30,11 @@ from immo_ne_collector.config import get_settings
 from immo_ne_collector.db import get_session
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
-from immo_ne_collector.services import email_generation, email_sending
+from immo_ne_collector.services import email_generation, email_sending, merges, notifications
 from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
+from immo_ne_collector.services.app_settings import get_app_settings, save_app_settings
 from immo_ne_collector.services.collection_jobs import (
     DISABLED_SOURCES,
     ENABLED_SOURCES,
@@ -831,8 +832,20 @@ async def prospection_send(
     return RedirectResponse(f"/prospection?status={target}&notice=sent", status_code=303)
 
 
+ACCOUNT_MESSAGES = {
+    "saved": "Préférences enregistrées.",
+    "test_sent": "E-mail de test envoyé à {to}.",
+}
+
+
 @router.get("/account", response_class=HTMLResponse)
-async def account_page(request: Request):
+async def account_page(
+    request: Request,
+    session: SessionDep,
+    done: str | None = None,
+    to: str | None = None,
+    error: str | None = None,
+):
     """Profil local et état des services connectés (lecture seule, aucun secret affiché)."""
     settings = get_settings()
     smtp = email_sending.smtp_config_from_settings(settings)
@@ -871,7 +884,40 @@ async def account_page(request: Request):
             "detail": "Activé." if settings.ocr_enabled else "Désactivé (OCR_ENABLED=false).",
         },
     ]
-    return _render(request, "account.html", "account", services=services)
+    prefs = await get_app_settings(session)
+    message = ACCOUNT_MESSAGES.get(done or "", "").format(to=to or "")
+    return _render(
+        request, "account.html", "account",
+        services=services, prefs=prefs, smtp_ready=smtp is not None,
+        message=message or None, error=error,
+    )  # fmt: skip
+
+
+@router.post("/account/preferences")
+async def account_preferences(
+    request: Request,
+    session: SessionDep,
+    collect_time: Annotated[str, Form()] = "",
+    notification_email: Annotated[str, Form()] = "",
+):
+    try:
+        await save_app_settings(
+            session, collect_time=collect_time, notification_email=notification_email
+        )
+    except ValueError as exc:
+        await session.rollback()
+        return RedirectResponse(f"/account?{urlencode({'error': str(exc)})}", status_code=303)
+    return RedirectResponse("/account?done=saved", status_code=303)
+
+
+@router.post("/account/test-email")
+async def account_test_email(session: SessionDep):
+    try:
+        to = await notifications.send_test_email(session)
+    except email_sending.SendError as exc:
+        return RedirectResponse(f"/account?{urlencode({'error': str(exc)})}", status_code=303)
+    query = urlencode({"done": "test_sent", "to": to})
+    return RedirectResponse(f"/account?{query}", status_code=303)
 
 
 @router.get("/doublons", response_class=HTMLResponse)
@@ -879,9 +925,12 @@ async def duplicates_page(
     request: Request,
     session: SessionDep,
     seuil: Annotated[int, Query(ge=0, le=100)] = DEFAULT_THRESHOLD,
+    done: str | None = None,
+    error: str | None = None,
 ):
     threshold = seuil if seuil in THRESHOLDS else DEFAULT_THRESHOLD
     pairs, total = await find_duplicate_pairs(session, threshold=threshold)
+    last = await merges.last_merge(session)
     return _render(
         request,
         "doublons.html",
@@ -898,7 +947,44 @@ async def duplicates_page(
         threshold=threshold,
         thresholds=THRESHOLDS,
         max_pairs=MAX_PAIRS,
+        last_merge=last,
+        done=done if done in ("merged", "undone") else None,
+        error=error,
+        tz=LOCAL_TZ,
     )
+
+
+@router.post("/doublons/fusionner")
+async def duplicates_merge(
+    session: SessionDep,
+    keep: Annotated[UUID, Form()],
+    merge: Annotated[UUID, Form()],
+    score: Annotated[int | None, Form()] = None,
+    seuil: Annotated[int, Form()] = DEFAULT_THRESHOLD,
+):
+    """Fusion manuelle : `merge` est absorbé par `keep` (annulable)."""
+    query = {"seuil": seuil}
+    try:
+        await merges.merge_properties(session, keep, merge, score=score)
+        query["done"] = "merged"
+    except merges.MergeError as exc:
+        await session.rollback()
+        query["error"] = str(exc)
+    return RedirectResponse(f"/doublons?{urlencode(query)}", status_code=303)
+
+
+@router.post("/doublons/annuler")
+async def duplicates_undo(
+    session: SessionDep, seuil: Annotated[int, Form()] = DEFAULT_THRESHOLD
+):
+    query = {"seuil": seuil}
+    try:
+        await merges.undo_last_merge(session)
+        query["done"] = "undone"
+    except merges.MergeError as exc:
+        await session.rollback()
+        query["error"] = str(exc)
+    return RedirectResponse(f"/doublons?{urlencode(query)}", status_code=303)
 
 
 @router.get("/costs", response_class=HTMLResponse)

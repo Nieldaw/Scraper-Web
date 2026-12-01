@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{% from "_components.html" import page_header, button, badge, empty_state, property_card, CARD, SELECT, HINT, TRANS, FOCUS with context %}
+{% from "_components.html" import page_header, button, badge, empty_state, property_card, alert, toast, CARD, SELECT, HINT, TRANS, FOCUS with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Doublons probables – Immo Collector{% endblock %}
 {% block content %}
 <a href="/properties" class="inline-flex items-center gap-2 rounded-lg text-sm text-muted hover:text-fg {{ TRANS }} {{ FOCUS }}">{{ icon("arrow-left") }}Propriétés</a>
 
-{% call page_header("Doublons probables", "Paires de biens d'une même localité qui se ressemblent fortement. Comparez-les : rien n'est fusionné automatiquement.") %}
+{% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
+{% if done == "merged" %}{% call toast("accent") %}Biens fusionnés. Vous pouvez annuler cette fusion ci-dessous.{% endcall %}{% endif %}
+{% if done == "undone" %}{% call toast("accent") %}Fusion annulée : les deux biens sont de nouveau séparés.{% endcall %}{% endif %}
+
+{% call page_header("Doublons probables", "Paires de biens d'une même localité qui se ressemblent fortement. Comparez-les : rien n'est fusionné sans votre clic, et une fusion peut être annulée.") %}
   <form method="get" action="/doublons" class="flex items-center gap-2">
     <label for="seuil" class="text-sm text-muted" data-tippy-content="{{ TIPS.dup_threshold }}">Score minimal</label>
     <select id="seuil" name="seuil" class="{{ SELECT }} w-auto">
@@ -14,6 +18,20 @@
     {{ button("Filtrer", size="sm", cls="dup-apply") }}
   </form>
 {% endcall %}
+
+{% if last_merge %}
+<section class="last-merge {{ CARD }} flex flex-wrap items-center justify-between gap-3 p-4">
+  <p class="min-w-0 text-sm text-fg">
+    Dernière fusion, le {{ last_merge.merged_at.astimezone(tz).strftime("%d.%m.%Y à %H:%M") }} :
+    « {{ last_merge.merged_title or "Sans titre" }} » fusionné dans
+    <a class="underline decoration-border underline-offset-2 hover:text-accent" href="/properties/{{ last_merge.kept_property_id }}">« {{ last_merge.kept_title or "Sans titre" }} »</a>.
+  </p>
+  <form method="post" action="/doublons/annuler">
+    <input type="hidden" name="seuil" value="{{ threshold }}">
+    {{ button("Annuler la dernière fusion", icon_name="undo", tip=TIPS.dup_undo, cls="dup-undo") }}
+  </form>
+</section>
+{% endif %}
 
 <p class="dup-total {{ HINT }}">
   {% if total %}{{ total }} paire{{ "s" if total > 1 }} à {{ threshold }} % ou plus{% if total > pairs|length %} — les {{ pairs|length }} plus proches sont affichées{% endif %}.{% endif %}
@@ -32,6 +50,14 @@
       <div class="flex min-w-0 flex-col gap-2">
         {{ property_card(p) }}
         <p class="flex items-start gap-1 text-xs text-muted">{{ icon("pin", 12) }}<span>{{ p.address_full or "Adresse non communiquée" }}</span></p>
+        {% set other = pair["items"][1 - loop.index0] %}
+        <form method="post" action="/doublons/fusionner" class="dup-merge">
+          <input type="hidden" name="keep" value="{{ p.id }}">
+          <input type="hidden" name="merge" value="{{ other.id }}">
+          <input type="hidden" name="score" value="{{ pair.score }}">
+          <input type="hidden" name="seuil" value="{{ threshold }}">
+          {{ button("Garder celui-ci et fusionner", size="sm", icon_name="merge", tip=TIPS.dup_merge) }}
+        </form>
       </div>
       {% endfor %}
     </div>

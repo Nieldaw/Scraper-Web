@@ -104,7 +104,17 @@ droite. Elle contient aussi :
 - l'**avatar « C »** (Collecteur), tout à droite : son menu mène à **Gérer le compte** et à *Configuration*.
   La page *Mon compte* rappelle votre profil (utilisateur local, sans mot de passe) et indique quels services
   sont actifs : Anthropic (brouillons), Apify, envoi d'e-mails, carte, OCR. Elle n'affiche jamais vos clés ;
-  pour changer un réglage, modifiez le fichier `.env` puis relancez l'application.
+  pour changer un de ces réglages, modifiez le fichier `.env` puis relancez l'application.
+  Elle contient aussi vos **Préférences**, enregistrées directement dans l'application :
+  - **Heure de la collecte automatique** : chaque jour à cette heure, l'application lance seule une collecte
+    (Anibis et Lookmove, toute la Romandie, 3 pages ; jamais Apify, qui est payant). Elle doit être démarrée.
+    Si le PC était éteint à l'heure prévue, la collecte est rattrapée au démarrage, le jour même. Laissez
+    le champ vide pour la désactiver.
+  - **E-mail de notification** : après chaque collecte (automatique ou lancée à la main), cette adresse reçoit
+    le résumé des **nouveaux biens**, avec les cantons dans le sujet, par exemple « Immo Collector – NE, VD :
+    5 nouveaux biens ». Aucun e-mail s'il n'y a rien de nouveau. Il faut que l'envoi d'e-mails (SMTP) soit
+    configuré dans le `.env`. **Envoyer un e-mail de test** vérifie que tout fonctionne. Ce message part
+    uniquement à **votre** adresse, jamais aux vendeurs.
 
 Survolez (ou sélectionnez au clavier) un bouton, un statut, un onglet ou un filtre : une **infobulle**
 explique à quoi il sert.
@@ -151,9 +161,17 @@ point-virgule, accents conservés. Il a les mêmes colonnes que l'export MASTER 
 **Vérifier les doublons** (en haut à droite) : ouvre une page qui liste les paires de biens d'une même
 localité qui se ressemblent fortement (titre, adresse, prix, surface, pièces), avec un score de similarité.
 Par défaut, les paires à 80 % ou plus sont affichées ; choisissez 85, 90 ou 95 % pour ne garder que les plus
-proches. Les deux biens sont présentés côte à côte, cliquez sur une carte pour ouvrir sa fiche. **Rien n'est
-fusionné** : c'est à vous de juger. Deux biens d'une même promotion (même surface, prix voisins) peuvent
-sortir avec un score élevé sans être des doublons.
+proches. Les deux biens sont présentés côte à côte, cliquez sur une carte pour ouvrir sa fiche. Rien n'est
+fusionné sans vous : c'est à vous de juger. Deux biens d'une même promotion (même surface, prix voisins)
+peuvent sortir avec un score élevé sans être des doublons.
+
+Si c'est bien le même bien, cliquez **Garder celui-ci et fusionner** sous la fiche à conserver : l'autre
+fiche disparaît, et ses annonces, son historique de prix, ses brouillons d'e-mails et ses notes sont
+rattachés au bien gardé. Les prochaines collectes de ces annonces mettent à jour le bien gardé.
+
+Une erreur ? En haut de la page, **Annuler la dernière fusion** sépare de nouveau les deux biens, exactement
+comme avant. Les notes que vous avez écrites depuis la fusion sont conservées. On peut annuler plusieurs
+fusions à la suite, de la plus récente à la plus ancienne.
 
 **Sélection multiple** : chaque carte a une case à cocher en haut à droite. « Tout sélectionner (page) »
 coche les 24 biens affichés. Dès qu'un bien est coché, une barre apparaît en bas de l'écran :

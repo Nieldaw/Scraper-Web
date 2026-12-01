@@ -1,13 +1,15 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -196,3 +198,41 @@ class DailyRun(Base):
     status: Mapped[str] = mapped_column(String(40), default="RUNNING")
     stats: Mapped[dict] = mapped_column(JSONB, default=dict)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class MergeHistory(Base):
+    """Fusion manuelle de deux biens (page /doublons), avec de quoi l'annuler.
+
+    Le bien absorbé est supprimé ; ``merged_snapshot`` garde toutes ses colonnes et ``moved`` les
+    identifiants des annonces, lignes d'historique et brouillons déplacés vers le bien conservé.
+    ``kept_before`` garde les champs du bien conservé modifiés par la fusion.
+    """
+
+    __tablename__ = "merge_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    merged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # Pas de clé étrangère : le bien absorbé n'existe plus, le bien conservé peut disparaître.
+    kept_property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    merged_property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    score: Mapped[int | None] = mapped_column(Integer)
+    kept_title: Mapped[str | None] = mapped_column(Text)
+    merged_title: Mapped[str | None] = mapped_column(Text)
+    merged_snapshot: Mapped[dict] = mapped_column(JSONB, default=dict)
+    kept_before: Mapped[dict] = mapped_column(JSONB, default=dict)
+    moved: Mapped[dict] = mapped_column(JSONB, default=dict)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AppSettings(Base):
+    """Préférences de l'application, modifiables dans « Mon compte » (une seule ligne, id = 1)."""
+
+    __tablename__ = "app_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    # Heure locale (Europe/Zurich) de la collecte automatique, « HH:MM » ; vide = désactivée.
+    collect_time: Mapped[str | None] = mapped_column(String(5))
+    # Destinataire du résumé envoyé après chaque collecte ; vide = aucun e-mail.
+    notification_email: Mapped[str | None] = mapped_column(String(320))
+    last_scheduled_run_on: Mapped[date | None] = mapped_column(Date)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

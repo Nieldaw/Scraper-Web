@@ -165,6 +165,7 @@ async def test_avatar_profil_dans_la_barre_du_haut():
     assert header.index("data-theme-toggle") < header.index('class="profile-menu')
 
 
+@pytest.mark.db
 async def test_page_mon_compte_sans_secret(monkeypatch):
     from immo_ne_collector.web import routes
 

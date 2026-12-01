@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     smtp_ssl: bool = False
     smtp_timeout_seconds: float = 20.0
 
+    # Collecte automatique à l'heure choisie dans « Mon compte » (services/scheduler.py).
+    scheduler_enabled: bool = True
+
     # Collecte via l'API Apify (scripts/collect_apify_to_db.py).
     apify_token: str | None = None
     apify_actor_id: str = "ninhothedev/swiss-real-estate-scraper"

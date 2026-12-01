@@ -112,6 +112,16 @@ TOOLTIPS: dict[str, str] = {
     "titre, adresse, prix, surface, pièces) pour les comparer vous-même. Rien n'est fusionné.",
     "dup_score": "Similarité entre les deux biens, de 0 à 100 %. Elle combine titre et adresse "
     "(comparaison souple des mots) avec prix, surface, pièces, localité et type.",
+    "dup_merge": "Garde ce bien et y rattache l'autre : ses annonces, son historique, "
+    "ses brouillons et ses notes. L'autre fiche disparaît. Annulable avec « Annuler la dernière fusion ».",
+    "dup_undo": "Sépare de nouveau les deux biens de la dernière fusion, exactement comme avant.",
+    "pref_collect_time": "Chaque jour à cette heure, l'application lance seule une collecte "
+    "(Anibis et Lookmove, toute la Romandie, 3 pages). Elle doit être démarrée ; si le PC était "
+    "éteint, la collecte est rattrapée au démarrage, le jour même.",
+    "pref_notification_email": "Après chaque collecte, cette adresse reçoit le résumé des nouveaux "
+    "biens, avec les cantons dans le sujet. Rien n'est jamais envoyé aux vendeurs.",
+    "pref_test_email": "Envoie un message d'essai à l'adresse de notification "
+    "(réglages SMTP du .env).",
     "dup_threshold": "Score minimal affiché. 80 % montre plus de paires (avec des faux positifs) ; "
     "90 % et plus, surtout de vrais doublons.",
     "seller_agency": "Annonce publiée par une agence ou une entreprise (indiqué par le site).",

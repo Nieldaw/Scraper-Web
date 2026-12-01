@@ -11,6 +11,8 @@ Les étapes tournent l'une après l'autre dans des sous-processus (arguments en 
 pour ne pas bloquer le serveur web, et écrivent dans un même journal ``data/logs/collect_*.log``.
 Chaque étape inscrit son propre run dans ``daily_runs`` (page « Collectes »). Une seule collecte
 à la fois. Une étape en échec n'empêche pas la suivante (les sources sont indépendantes).
+À la fin, un résumé des nouveaux biens par canton part à l'adresse de notification de
+« Mon compte », si elle est renseignée (services/notifications.py).
 """
 
 from __future__ import annotations
@@ -123,7 +125,26 @@ async def collection_in_progress(session: AsyncSession) -> bool:
     return is_busy() or await running_collection(session) is not None
 
 
-async def _run_steps(steps: list[Step], log_path: Path) -> None:
+async def _notify(log_path: Path, since: datetime, cantons: list[str]) -> None:
+    """Résumé par e-mail à l'adresse de notification (« Mon compte »), consigné dans le journal."""
+    from immo_ne_collector.services.notifications import notify_after_collection
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await notify_after_collection(session, since, cantons=cantons)
+        line = f"Notification : {result.reason}" + (
+            f" ({result.subject})" if result.subject else ""
+        )
+        if result.detail:
+            line += f" – {result.detail}"
+    except Exception as exc:  # la collecte est faite : une notification ratée ne doit rien casser
+        line = f"Notification impossible : {type(exc).__name__}: {exc}"
+    with log_path.open("a", encoding="utf-8") as log_file:
+        log_file.write(f"\n{line}\n")
+
+
+async def _run_steps(steps: list[Step], log_path: Path, cantons: list[str] | None = None) -> None:
+    since = datetime.now(UTC)
     for step in steps:
         started = datetime.now(UTC)
         with log_path.open("ab") as log_file:
@@ -138,6 +159,7 @@ async def _run_steps(steps: list[Step], log_path: Path) -> None:
             )
         # Consigne un échec en base si le processus meurt sans avoir enregistré son run.
         await collection_jobs._watch(process, log_path, started)
+    await _notify(log_path, since, cantons or [])
 
 
 async def launch_collection(request: CollectionRequest) -> Path:
@@ -157,5 +179,5 @@ async def launch_collection(request: CollectionRequest) -> Path:
     launched_at = datetime.now(UTC)
     log_path = collection_jobs.LOG_DIR / f"collect_{launched_at.strftime('%Y%m%dT%H%M%SZ')}.log"
     log_path.touch()
-    _task = asyncio.create_task(_run_steps(build_steps(request), log_path))
+    _task = asyncio.create_task(_run_steps(build_steps(request), log_path, request.cantons))
     return log_path

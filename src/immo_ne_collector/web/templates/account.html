@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% from "_components.html" import page_header, badge, section, CARD, HINT, CODE with context %}
+{% from "_components.html" import page_header, badge, button, section, alert, toast, CARD, HINT, CODE, LABEL, INPUT with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Mon compte – Immo Collector{% endblock %}
 {% block content %}
-{{ page_header("Mon compte", "Votre profil et l'état des services utilisés par l'application.") }}
+{% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
+{% if message %}{% call toast("accent") %}{{ message }}{% endcall %}{% endif %}
+{{ page_header("Mon compte", "Votre profil, vos préférences et l'état des services utilisés par l'application.") }}
 
 <section class="account-profile {{ CARD }} flex flex-wrap items-center gap-4 p-6">
   <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-base font-semibold text-accent" aria-hidden="true">C</span>
@@ -12,6 +14,25 @@
     <p class="text-sm text-muted">Utilisateur local : l'application tourne sur cet ordinateur (127.0.0.1), sans identifiant ni mot de passe.</p>
   </div>
 </section>
+
+{% call section("Préférences") %}
+<form method="post" action="/account/preferences" class="preferences {{ CARD }} grid gap-5 p-6 sm:grid-cols-2">
+  <div class="space-y-1.5">
+    <label for="collect_time" class="{{ LABEL }}" data-tippy-content="{{ TIPS.pref_collect_time }}">Heure de la collecte automatique</label>
+    <input id="collect_time" name="collect_time" type="time" value="{{ prefs.collect_time or '' }}" class="{{ INPUT }}">
+    <p class="{{ HINT }}">Chaque jour, Anibis et Lookmove, toute la Romandie. Vide = désactivée.{% if prefs.last_scheduled_run_on %} Dernière : {{ prefs.last_scheduled_run_on.strftime("%d.%m.%Y") }}.{% endif %}</p>
+  </div>
+  <div class="space-y-1.5">
+    <label for="notification_email" class="{{ LABEL }}" data-tippy-content="{{ TIPS.pref_notification_email }}">E-mail de notification</label>
+    <input id="notification_email" name="notification_email" type="email" value="{{ prefs.notification_email or '' }}" placeholder="vous@exemple.ch" class="{{ INPUT }}" autocomplete="email">
+    <p class="{{ HINT }}">Après chaque collecte, résumé des nouveaux biens par canton. Vide = aucun e-mail.{% if not smtp_ready %} Nécessite SMTP dans le .env.{% endif %}</p>
+  </div>
+  <div class="flex flex-wrap gap-2 sm:col-span-2">
+    {{ button("Enregistrer", variant="primary", cls="pref-save") }}
+    {{ button("Envoyer un e-mail de test", icon_name="mail", disabled=not (smtp_ready and prefs.notification_email), tip=TIPS.pref_test_email, attrs='formaction="/account/test-email" formnovalidate', cls="pref-test") }}
+  </div>
+</form>
+{% endcall %}
 
 {% call section("Services connectés") %}
 <ul class="services {{ CARD }} divide-y divide-border">

@@ -49,7 +49,8 @@ services/property_refresh.py « Rafraîchir » : relecture des fiches Anibis de 
 | URLs des sources, filtres canton | `services/source_config.py`, `services/anibis_filters.py` |
 | Orchestration d'une collecte | `scripts/collect_sale_by_canton.py` (`_run_canton`, `_generate_exports_by_canton`) |
 | Collecte lancée depuis l'interface | `services/scraping_manager.py` (natif ou Apify selon la source), formulaire et suivi dans `services/collection_jobs.py` |
-| Doublons probables (page `/doublons`) | `services/duplicates.py` (paires d'une même localité, `deduplication.score_pair`) |
+| Doublons probables (page `/doublons`) | `services/duplicates.py` (paires d'une même localité, `deduplication.score_pair`) ; fusion manuelle annulable : `services/merges.py` (table `merge_history`) |
+| Préférences, notifications, collecte planifiée | `services/app_settings.py` (table `app_settings`, page *Mon compte*), `services/notifications.py` (smtplib, cantons dans le sujet), `services/scheduler.py` (tâche de fond lancée par le `lifespan` de `main.py`) |
 | Collecte quotidienne | `jobs/daily_collect.py` (`make collect-once`) — réutilise le script ci-dessus |
 | Réglages | `config.py` (variables d'environnement / `.env`) |
 
@@ -104,6 +105,7 @@ make run                        # uvicorn --reload → http://localhost:8000
 | `SMTP_STARTTLS`, `SMTP_SSL` | STARTTLS (587) ou TLS direct (465) | `true`, `false` |
 | `APIFY_TOKEN`, `APIFY_ACTOR_ID` | collecte via Apify | —, `ninhothedev/swiss-real-estate-scraper` |
 | `OCR_ENABLED`, `OCR_LANG`, `OCR_MAX_IMAGES` | OCR des photos si adresse manquante | `false`, `fra`, 3 |
+| `SCHEDULER_ENABLED` | collecte automatique à l'heure de *Mon compte* (forcé à `false` dans les tests) | `true` |
 
 ### Clé API et variables d'environnement
 
@@ -160,6 +162,24 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   Côté Windows (application Docker) : `mise_a_jour_quotidienne.bat` (silencieux, démarre Docker et
   l'application si besoin, puis `docker compose exec -T app python scripts/daily_update.py`) ;
   `planifier_mise_a_jour.bat [HH:MM]` l'inscrit dans le Planificateur de tâches (`schtasks`, 07:00 par défaut).
+- **Fusion de doublons** (`services/merges.py`) : uniquement sur clic (la déduplication automatique reste
+  permissive). `merge_properties(keep, merge)` déplace `source_listings`, `property_history` et
+  `email_drafts` de B vers A, fait l'union des `sources`/`source_urls`, prend le `first_seen_at` le plus
+  ancien, ajoute les notes de B dans un bloc marqué, puis **supprime B**. `merge_history` garde une copie
+  JSON de toutes les colonnes de B (`merged_snapshot`), les champs de A modifiés (`kept_before`) et les ids
+  déplacés (`moved`). `undo_last_merge()` (la plus récente non annulée) recrée B avec le même id, lui rend ses
+  lignes, retire le bloc de notes et remet A ; les sources ajoutées à A depuis la fusion sont gardées.
+- **Préférences** (`app_settings`, une ligne `id=1`) : `collect_time` (« HH:MM », heure de Zurich) et
+  `notification_email`. Secrets et SMTP restent dans `.env`.
+- **Collecte planifiée** (`services/scheduler.py`) : toutes les 60 s, `run_if_due()` lance
+  `scraping_manager.launch_collection` (anibis + lookmove, toute la Romandie, 3 pages, jamais Apify) si
+  l'heure est passée et `last_scheduled_run_on` n'est pas aujourd'hui (rattrapage le jour même si
+  l'application démarre tard). Une collecte déjà en cours → nouvel essai la minute suivante.
+- **Notification** (`services/notifications.py`) : à la fin de chaque collecte du gestionnaire
+  (`scraping_manager._notify`), résumé des biens apparus depuis le début (`first_seen_at`), par canton,
+  envoyé via smtplib (`email_sending.build_message` / `send_message_smtp`) à `notification_email`.
+  Sujet : « Immo Collector – NE, VD : 5 nouveaux biens ». Rien si aucune adresse, pas de SMTP ou rien de
+  nouveau ; le résultat est écrit dans le journal de la collecte. Uniquement vers l'adresse de l'utilisateur.
 - **Import HTML** (*Configuration → Importer une page HTML*) : `services/html_import.py`.
 - **Historique** : `property_history` reçoit une ligne par changement de prix, titre ou agence ;
   `properties.is_processed` porte le statut « traité ».
