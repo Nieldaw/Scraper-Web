@@ -61,6 +61,43 @@ def test_etapes_natif_puis_une_etape_apify_par_site():
         assert "--record-run" in argv
 
 
+def test_rafraichissement_en_derniere_etape_si_demande():
+    request = _request(["anibis", "homegate"], refresh_after=True)
+    steps = scraping_manager.build_steps(request)
+    assert [s.label for s in steps][-1] == "Rafraîchissement des biens existants"
+    assert steps[-1].argv[0] == sys.executable and steps[-1].argv[1].endswith("daily_update.py")
+    assert len(scraping_manager.build_steps(_request(["anibis"]))) == 1  # bouton : pas de relecture
+
+
+@pytest.mark.db
+async def test_collecte_planifiee_enchaine_collecte_rafraichissement_et_notification(
+    tmp_path, monkeypatch
+):
+    """Étapes réelles (sous-processus factices) : collecte, puis relecture, puis notification."""
+    monkeypatch.setattr(collection_jobs, "ROOT", tmp_path)
+    monkeypatch.setattr(collection_jobs, "LOG_DIR", tmp_path / "logs")
+    real_build = scraping_manager.build_steps
+
+    def fake_build(request):
+        steps = real_build(request)
+        return [
+            scraping_manager.Step(s.label, [sys.executable, "-c", f"print('{s.label} ok')"])
+            for s in steps
+        ]
+
+    monkeypatch.setattr(scraping_manager, "build_steps", fake_build)
+    from immo_ne_collector.services.scheduler import SCHEDULED_REQUEST
+
+    log = await scraping_manager.launch_collection(SCHEDULED_REQUEST)
+    await scraping_manager._task
+    text = log.read_text(encoding="utf-8")
+    assert (
+        text.index("Scrapers natifs (anibis, lookmove) ok")
+        < text.index("Rafraîchissement des biens existants ok")
+        < text.index("Notification : no_recipient")
+    )
+
+
 def test_etapes_apify_seules_et_plafond_d_annonces():
     steps = scraping_manager.build_steps(_request(["immoscout"], max_listings=400))
     assert len(steps) == 1 and steps[0].label == "Apify (immoscout)"

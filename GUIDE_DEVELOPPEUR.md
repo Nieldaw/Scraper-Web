@@ -159,9 +159,11 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   python3 scripts/daily_update.py --dry-run          # compte par canton, sans réseau
   python3 scripts/daily_update.py --limit 100        # les 100 biens les moins frais
   ```
-  Côté Windows (application Docker) : `mise_a_jour_quotidienne.bat` (silencieux, démarre Docker et
-  l'application si besoin, puis `docker compose exec -T app python scripts/daily_update.py`) ;
-  `planifier_mise_a_jour.bat [HH:MM]` l'inscrit dans le Planificateur de tâches (`schtasks`, 07:00 par défaut).
+  **Automatique** : la collecte planifiée (`services/scheduler.py`, heure de *Mon compte*) a
+  `refresh_after=True` ; `scraping_manager.build_steps` ajoute alors l'étape « Rafraîchissement des biens
+  existants » (`scripts/daily_update.py`) après la collecte, dans le même journal, avant la notification.
+  Plus de tâche Windows. **Manuel** : `mise_a_jour_quotidienne.bat` (démarre Docker et l'application si
+  besoin, puis `docker compose exec -T app python scripts/daily_update.py`).
 - **Fusion de doublons** (`services/merges.py`) : uniquement sur clic (la déduplication automatique reste
   permissive). `merge_properties(keep, merge)` déplace `source_listings`, `property_history` et
   `email_drafts` de B vers A, fait l'union des `sources`/`source_urls`, prend le `first_seen_at` le plus
@@ -179,7 +181,8 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
 - **Préférences** (`app_settings`, une ligne `id=1`) : `collect_time` (« HH:MM », heure de Zurich) et
   `notification_email`. Secrets et SMTP restent dans `.env`.
 - **Collecte planifiée** (`services/scheduler.py`) : toutes les 60 s, `run_if_due()` lance
-  `scraping_manager.launch_collection` (anibis + lookmove, toute la Romandie, 3 pages, jamais Apify) si
+  `scraping_manager.launch_collection` (anibis + lookmove, toute la Romandie, 3 pages, jamais Apify, puis
+  `daily_update.py`) si
   l'heure est passée et `last_scheduled_run_on` n'est pas aujourd'hui (rattrapage le jour même si
   l'application démarre tard). Une collecte déjà en cours → nouvel essai la minute suivante.
 - **Notification** (`services/notifications.py`) : à la fin de chaque collecte du gestionnaire
@@ -622,7 +625,7 @@ make package        # → dist/immo-collector.zip
 ```
 
 `scripts/build_package.py` assemble Dockerfile.app, `docker-compose.app.yml`, `demarrer.bat`/`arreter.bat`,
-`mise_a_jour_quotidienne.bat`/`planifier_mise_a_jour.bat` (CRLF), `start.sh`/`stop.sh`, `src/`, `scripts/`, `migrations/`, `LISEZMOI.txt` et `GUIDE_UTILISATEUR.md` (pas ce guide développeur). Pas de tests, de données ni d'outils
+`mise_a_jour_quotidienne.bat` (CRLF), `start.sh`/`stop.sh`, `src/`, `scripts/`, `migrations/`, `LISEZMOI.txt` et `GUIDE_UTILISATEUR.md` (pas ce guide développeur). Pas de tests, de données ni d'outils
 de développement dans le ZIP. `demarrer.bat` installe Docker Desktop via `winget` si besoin, lance
 `docker compose -f docker-compose.app.yml up -d --build`, puis attend `http://localhost:8000/health`.
 

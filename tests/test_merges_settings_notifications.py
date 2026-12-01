@@ -298,5 +298,6 @@ async def test_planificateur_lance_la_collecte_une_seule_fois(monkeypatch):
     request = launched[0]
     assert request.sources == ["anibis", "lookmove"]  # jamais Apify (payant) en automatique
     assert request.cantons == ["GE", "VD", "NE", "JU", "FR", "VS"] and request.max_pages == 3
+    assert request.refresh_after  # puis rafraîchissement de tous les biens (daily_update.py)
     async with AsyncSessionLocal() as session:
         assert (await session.get(AppSettings, 1)).last_scheduled_run_on == date(2026, 12, 1)

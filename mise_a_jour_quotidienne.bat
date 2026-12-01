@@ -1,6 +1,7 @@
 @echo off
 rem Rafraichissement quotidien de tous les biens (scripts/daily_update.py), sans fenetre a fermer.
-rem Lance par le Planificateur de taches Windows (voir planifier_mise_a_jour.bat) ou a la main.
+rem Lancement MANUEL : la mise a jour automatique est faite par l'application elle-meme,
+rem chaque jour a l'heure choisie dans Mon compte (collecte puis rafraichissement).
 rem Options transmises au script, ex. : mise_a_jour_quotidienne.bat --limit 100
 rem Journal : data\logs\daily_update_AAAAMMJJ.log
 setlocal

@@ -10,8 +10,8 @@ IMMO COLLECTOR - Demarrage rapide (Windows)
 3. Votre navigateur s'ouvre sur  http://localhost:8000
    Pour arreter : double-cliquez sur  arreter.bat
 
-Mise a jour automatique des biens chaque jour (facultatif) :
-   double-cliquez une fois sur  planifier_mise_a_jour.bat  (tous les jours a 7 h).
+Mise a jour automatique chaque jour (facultatif) :
+   dans l'application, menu "C" en haut a droite > Gerer le compte > Heure de la collecte.
 
 Le mode d'emploi complet est dans GUIDE_UTILISATEUR.md
 (section 1 "Installer l'application").

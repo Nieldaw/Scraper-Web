@@ -33,7 +33,6 @@ FILES = [
     "LISEZMOI.txt",
     "GUIDE_UTILISATEUR.md",
     "mise_a_jour_quotidienne.bat",
-    "planifier_mise_a_jour.bat",
 ]
 DIRS = ["src", "scripts", "migrations"]
 EXCLUDE_NAMES = {"__pycache__", "seed_demo.py", "build_package.py", "test_apify.py"}

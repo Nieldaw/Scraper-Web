@@ -55,6 +55,8 @@ class CollectionRequest:
     max_listings: int | None = None
     enrich_details: bool = True
     max_details: int = 30
+    # Après la collecte, relire les fiches de tous les biens (scripts/daily_update.py).
+    refresh_after: bool = False
 
 
 def _parse_int(value: str | None, *, label: str, minimum: int, maximum: int) -> int | None:

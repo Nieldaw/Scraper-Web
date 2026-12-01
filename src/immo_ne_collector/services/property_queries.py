@@ -121,7 +121,8 @@ TOOLTIPS: dict[str, str] = {
     "ses brouillons et ses notes. L'autre fiche disparaît. Annulable avec « Annuler la dernière fusion ».",
     "dup_undo": "Sépare de nouveau les deux biens de la dernière fusion, exactement comme avant.",
     "pref_collect_time": "Chaque jour à cette heure, l'application lance seule une collecte "
-    "(Anibis et Lookmove, toute la Romandie, 3 pages). Elle doit être démarrée ; si le PC était "
+    "(Anibis et Lookmove, toute la Romandie, 3 pages), puis rafraîchit tous les biens. "
+    "Elle doit être démarrée ; si le PC était "
     "éteint, la collecte est rattrapée au démarrage, le jour même.",
     "pref_notification_email": "Après chaque collecte, cette adresse reçoit le résumé des nouveaux "
     "biens, avec les cantons dans le sujet. Rien n'est jamais envoyé aux vendeurs.",

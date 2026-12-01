@@ -3,7 +3,9 @@
 Tant que l'application tourne (dans Docker, elle redémarre avec le PC), une tâche de fond
 regarde chaque minute si l'heure est passée et si la collecte du jour n'a pas encore eu lieu.
 Elle lance alors la même collecte que le bouton « Lancer la collecte », avec des réglages
-prudents : Anibis et Lookmove (pas d'Apify, payant), toute la Romandie, 3 pages par site et canton.
+prudents : Anibis et Lookmove (pas d'Apify, payant), toute la Romandie, 3 pages par site et canton,
+puis le rafraîchissement de tous les biens existants (``scripts/daily_update.py`` : fiches Anibis
+relues, 1 requête/s, arrêt sur blocage). Le Planificateur de tâches Windows n'est plus nécessaire.
 Un PC éteint à l'heure prévue rattrape la collecte au démarrage, le jour même.
 
 Le résumé par canton part ensuite par e-mail si une adresse de notification est enregistrée
@@ -31,6 +33,7 @@ SCHEDULED_REQUEST = CollectionRequest(
     sources=list(scraping_manager.NATIVE_SOURCES),
     cantons=list(ROMANDY_CANTONS),
     max_pages=3,
+    refresh_after=True,
 )
 logger = logging.getLogger(__name__)
 

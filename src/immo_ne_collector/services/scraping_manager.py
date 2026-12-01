@@ -41,6 +41,7 @@ APIFY_SOURCES = ("homegate", "immoscout")
 APIFY_DEFAULT_ITEMS = 20  # annonces par canton si « Annonces max » est vide
 APIFY_MAX_ITEMS = 100  # = MAX_ITEMS_CAP du script : pas de collecte de masse (et coût maîtrisé)
 APIFY_SCRIPT = Path("scripts") / "collect_apify_to_db.py"
+REFRESH_SCRIPT = Path("scripts") / "daily_update.py"
 
 _task: asyncio.Task | None = None
 
@@ -102,6 +103,10 @@ def build_steps(request: CollectionRequest) -> list[Step]:
                     "--record-run",
                 ],
             )
+        )
+    if request.refresh_after:
+        steps.append(
+            Step("Rafraîchissement des biens existants", [sys.executable, str(REFRESH_SCRIPT)])
         )
     return steps
 

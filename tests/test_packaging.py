@@ -54,7 +54,6 @@ def test_package_contents_and_line_endings(tmp_path):
             "src/immo_ne_collector/web/templates/base.html",
             "GUIDE_UTILISATEUR.md",
             "mise_a_jour_quotidienne.bat",
-            "planifier_mise_a_jour.bat",
             "scripts/daily_update.py",
         ):
             assert f"immo-collector/{needed}" in names, needed
@@ -100,6 +99,6 @@ def test_scheduled_update_launcher_is_silent_and_starts_the_app_first():
         < bat.index("exec -T app python scripts/daily_update.py")
     )
     assert "pause" not in bat.lower()  # tâche planifiée : aucune fenêtre ne doit attendre
-    plan = (ROOT / "planifier_mise_a_jour.bat").read_text(encoding="utf-8")
-    assert "schtasks /Create" in plan and "mise_a_jour_quotidienne.bat" in plan
-    assert all(ord(c) < 128 for c in bat + plan)
+    assert all(ord(c) < 128 for c in bat)
+    # La planification est faite par l'application (Mon compte) : plus de tâche Windows.
+    assert not (ROOT / "planifier_mise_a_jour.bat").exists()

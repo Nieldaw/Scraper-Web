@@ -106,7 +106,8 @@ droite. Elle contient aussi :
   sont actifs : Anthropic (brouillons), Apify, envoi d'e-mails, carte, OCR. Elle n'affiche jamais vos clés ;
   pour changer un de ces réglages, modifiez le fichier `.env` puis relancez l'application.
   Elle contient aussi vos **Préférences**, enregistrées directement dans l'application :
-  - **Heure de la collecte automatique** : chaque jour à cette heure, l'application lance seule une collecte
+  - **Heure de la collecte automatique** : chaque jour à cette heure, l'application lance seule une collecte,
+    suivie du rafraîchissement de tous les biens (voir *Mise à jour quotidienne automatique*)
     (Anibis et Lookmove, toute la Romandie, 3 pages ; jamais Apify, qui est payant). Elle doit être démarrée.
     Si le PC était éteint à l'heure prévue, la collecte est rattrapée au démarrage, le jour même. Laissez
     le champ vide pour la désactiver.
@@ -306,24 +307,27 @@ Une seule collecte peut tourner à la fois ; si l'une est en cours, le bouton es
 
 ### Mise à jour quotidienne automatique
 
-Le même travail que le bouton **Rafraîchir**, mais pour **tous** les biens actifs, une fois par jour :
+L'application s'en occupe seule, une fois par jour, à l'heure choisie dans **Mon compte** (menu « C » en
+haut à droite → *Gérer le compte* → *Heure de la collecte automatique*) :
 
-1. **Une seule fois** : double-cliquez sur **`planifier_mise_a_jour.bat`**, dans le dossier de l'application.
-   La mise à jour est inscrite dans le Planificateur de tâches Windows, chaque jour à 7 h. Pour une autre
-   heure, ouvrez une invite de commandes dans le dossier et tapez `planifier_mise_a_jour.bat 06:30`.
-2. Chaque jour, à l'heure prévue, le PC allumé et votre session ouverte, la mise à jour tourne **sans
-   fenêtre**. Elle démarre Docker et l'application si besoin.
-3. Le résultat apparaît dans **Collectes**, une ligne par canton, notée « Rafraîchissement quotidien ».
+1. elle collecte les nouvelles annonces (Anibis et Lookmove, toute la Romandie) ;
+2. puis elle **rafraîchit tous les biens actifs** : le même travail que le bouton **Rafraîchir**, mais pour
+   tous les biens ;
+3. enfin, si une adresse de notification est enregistrée, elle vous envoie le résumé par e-mail.
 
-Pour la lancer tout de suite : double-cliquez sur **`mise_a_jour_quotidienne.bat`**.
+Les résultats apparaissent dans **Collectes** ; le rafraîchissement y est noté « Rafraîchissement
+quotidien », une ligne par canton. L'application doit être démarrée (avec Docker, elle redémarre seule
+avec le PC). Si le PC était éteint à l'heure prévue, tout est rattrapé au démarrage, le jour même. Aucune
+tâche Windows n'est nécessaire.
+
+Pour rafraîchir les biens tout de suite, sans attendre : double-cliquez sur **`mise_a_jour_quotidienne.bat`**.
 
 Bon à savoir :
 - **Anibis uniquement**, comme le bouton. Une page par seconde : pour environ 800 biens, comptez un quart
   d'heure.
-- Si Anibis refuse les requêtes, la mise à jour **s'arrête** (sans contourner le blocage). Les biens
+- Si Anibis refuse les requêtes, le rafraîchissement **s'arrête** (sans contourner le blocage). Les biens
   restants seront relus le lendemain, en commençant par les moins récents.
-- Elle ne démarre pas si une collecte est déjà en cours.
-- Pour la supprimer : Planificateur de tâches → *Immo Collector - mise a jour quotidienne* → Supprimer.
+- Il ne démarre pas si une autre collecte est déjà en cours.
 
 **Importer une page HTML** : pour un site que l'application ne sait pas lire seule (Homegate, ImmoScout24…),
 ouvrez la page de résultats dans votre navigateur, enregistrez-la (`Ctrl+S`), puis dans **Configuration →
