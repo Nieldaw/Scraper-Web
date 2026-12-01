@@ -1,0 +1,11 @@
+Logo de l'application
+=====================
+
+Déposez ici le fichier du logo (de préférence carré : logo.svg ou logo.png, 64x64 px ou plus),
+puis indiquez son nom dans le fichier .env :
+
+    APP_LOGO=logo.svg
+
+et relancez l'application. Il s'affiche à gauche du nom (APP_NAME) dans la barre de navigation
+et sert d'icône d'onglet. Sans APP_LOGO, ou si le fichier est introuvable, l'icône par défaut
+est utilisée.

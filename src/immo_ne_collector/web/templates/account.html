@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, badge, button, section, alert, toast, CARD, HINT, CODE, LABEL, INPUT with context %}
 {% from "_icons.html" import icon %}
-{% block title %}Mon compte – Immo Collector{% endblock %}
+{% block title %}Mon compte – {{ app_name }}{% endblock %}
 {% block content %}
 {% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
 {% if message %}{% call toast("accent") %}{{ message }}{% endcall %}{% endif %}

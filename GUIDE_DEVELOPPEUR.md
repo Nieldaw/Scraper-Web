@@ -190,6 +190,11 @@ python -m immo_ne_collector.services.geocoding     # coordonnées des biens déj
   envoyé via smtplib (`email_sending.build_message` / `send_message_smtp`) à `notification_email`.
   Sujet : « Immo Collector – NE, VD : 5 nouveaux biens ». Rien si aucune adresse, pas de SMTP ou rien de
   nouveau ; le résultat est écrit dans le journal de la collecte. Uniquement vers l'adresse de l'utilisateur.
+- **Nom et logo** : `APP_NAME` (défaut « Immo Collector ») et `APP_LOGO` (nom d'un fichier de
+  `web/static/brand/`, jamais un chemin) sont lus au démarrage et exposés aux templates comme globales
+  Jinja `app_name` / `app_logo_url` (`web/routes.py`) : barre de navigation de `base.html`, `<title>`
+  de chaque page (`… – {{ app_name }}`), favicon. Les e-mails et Telegram gardent « Immo Collector »
+  (le préfixe `[ERREUR] Immo Collector` sert de filtre Gmail).
 - **Alerte d'erreur** (`notifications.notify_collection_errors`) : à la fin de chaque collecte du
   gestionnaire, les runs `daily_runs` démarrés depuis le début (sans les sous-runs, `top_level_runs`) en
   `FAILED` ou `PARTIAL`, ou un crash du gestionnaire, déclenchent un e-mail à `ERROR_NOTIFICATION_EMAIL`

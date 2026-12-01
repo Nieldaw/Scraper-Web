@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, button, badge, price, alert, toast, tab_link, empty_state, CARD, LINK, INPUT, LABEL, HINT, CODE, H2, DRAFT_TONES with context %}
-{% block title %}Prospection – Immo Collector{% endblock %}
+{% block title %}Prospection – {{ app_name }}{% endblock %}
 {% block content %}
 {{ page_header("Prospection", "Brouillons d'e-mails générés par votre script. Relisez-les et validez-les : un brouillon validé peut être envoyé d'ici à l'agence (bouton « Envoyer »), ou depuis votre messagerie puis marqué comme envoyé. Rien ne part sans votre clic.") }}
 

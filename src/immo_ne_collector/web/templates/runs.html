@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, button, badge, alert, toast, empty_state, CARD, LINK, HINT, H2, TRANS, FOCUS, RUN_TONES with context %}
 {% from "_icons.html" import icon %}
-{% block title %}Collectes – Immo Collector{% endblock %}
+{% block title %}Collectes – {{ app_name }}{% endblock %}
 {% block content %}
 {% set RUN_LABELS = {"SUCCESS":"Réussie","WARNING":"Avertissements","PARTIAL":"Partielle","FAILED":"Échec","RUNNING":"En cours…"} %}
 {% set SRC_LABELS = {"PASS":"OK","WARNING":"Avertissement","FAIL":"Échec"} %}

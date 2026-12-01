@@ -64,4 +64,5 @@ Source URLs and per-canton config live in `services/source_config.py`; `services
 ## Repo quirks
 
 - `Dockerfile` (dev, `.[dev,apify]`) and `Dockerfile.app` (end user, `.[apify]`) both install `apify-client` (extra `[apify]`, `>=1.8,<4`); `docker-compose.app.yml` passes `APIFY_TOKEN`/`APIFY_ACTOR_ID` from `.env`. `*.bak` copies are leftovers.
+- App name/logo: `APP_NAME`/`APP_LOGO` (file in `web/static/brand/`) → Jinja globals `app_name`/`app_logo_url`; never hard-code the name in templates. Notifications still say "Immo Collector".
 - `node_modules/` and `screenshots/` are empty dirs created for the container setup.

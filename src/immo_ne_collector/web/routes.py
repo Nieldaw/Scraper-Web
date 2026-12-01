@@ -140,7 +140,21 @@ def asset(path: str) -> str:
     return f"/static/{path}?v={version}"
 
 
+BRAND_DIR = STATIC_DIR / "brand"
+
+
+def app_logo_url(logo: str | None) -> str | None:
+    """URL du logo (fichier de web/static/brand/), ou None : icône par défaut."""
+    name = Path(logo or "").name  # jamais de chemin : seulement un fichier du dossier brand
+    if not name or not (BRAND_DIR / name).is_file():
+        return None
+    return asset(f"brand/{name}")
+
+
+_settings = get_settings()
 templates.env.globals.update(
+    app_name=_settings.app_name.strip() or "Immo Collector",
+    app_logo_url=app_logo_url(_settings.app_logo),
     status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
     price_change=price_change, format_chf=format_chf,
 )

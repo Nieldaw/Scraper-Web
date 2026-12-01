@@ -77,6 +77,13 @@ Sous macOS ou Linux : même principe avec Docker Desktop, puis `./start.sh` (arr
 
 ---
 
+### Changer le nom ou le logo
+
+Le nom affiché en haut à gauche et dans l'onglet du navigateur vient de la ligne `APP_NAME=` du fichier
+`.env` (par ex. `APP_NAME=EstatePulse`). Pour un logo, déposez le fichier (carré, `logo.svg` ou
+`logo.png`) dans `src/immo_ne_collector/web/static/brand/` et ajoutez `APP_LOGO=logo.svg` au `.env`.
+Relancez ensuite l'application (`demarrer.bat`). Sans logo, l'icône par défaut reste affichée.
+
 ## 3. Récupérer les annonces (première utilisation)
 
 Au tout début, l'application est **vide**.

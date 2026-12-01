@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, button, badge, seller_badge, price, section, toast, table, empty_state, CARD, LINK, TEXTAREA, HINT, TR, TD, H2, TRANS, FOCUS, STATUS_TONES with context %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ item.title or "Bien" }} – Immo Collector{% endblock %}
+{% block title %}{{ item.title or "Bien" }} – {{ app_name }}{% endblock %}
 {% block content %}
 <a href="/properties" class="inline-flex items-center gap-2 rounded-lg text-sm text-muted hover:text-fg {{ TRANS }} {{ FOCUS }}">{{ icon("arrow-left") }}Propriétés</a>
 

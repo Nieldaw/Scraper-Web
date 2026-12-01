@@ -14,7 +14,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Immo Collector{% endblock %}</title>
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  {% if app_logo_url %}<link rel="icon" href="{{ app_logo_url }}">{% endif %}
   <script>
     // Thème mémorisé appliqué AVANT l'affichage (pas de flash). Sombre par défaut.
     (function () {
@@ -68,8 +69,9 @@
   <header class="sticky top-0 z-40 border-b border-border bg-surface">
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
       <a href="/" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}">
-        <span class="grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface-2 text-accent">{{ icon("building") }}</span>
-        Immo Collector
+        {% if app_logo_url %}<img src="{{ app_logo_url }}" alt="" class="app-logo h-8 w-8 rounded-lg object-contain">
+        {% else %}<span class="grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface-2 text-accent">{{ icon("building") }}</span>{% endif %}
+        <span class="app-name">{{ app_name }}</span>
       </a>
 
       <nav class="hidden h-14 items-stretch gap-4 lg:flex" data-tour="sidebar" aria-label="Navigation principale">

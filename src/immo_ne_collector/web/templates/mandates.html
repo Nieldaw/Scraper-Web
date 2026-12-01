@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, button, section, alert, empty_state, property_card, INPUT, CHECKBOX, CHECK_LABEL, LABEL, HINT, CARD, TRANS, FOCUS, H2 with context %}
 {% from "_icons.html" import icon %}
-{% block title %}Mandats – Immo Collector{% endblock %}
+{% block title %}Mandats – {{ app_name }}{% endblock %}
 {% block content %}
 {{ page_header("Mandats", "Recherches enregistrées pour le prospecteur.") }}
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">

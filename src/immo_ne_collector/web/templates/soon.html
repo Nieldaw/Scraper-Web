@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, empty_state with context %}
-{% block title %}{{ title }} – Immo Collector{% endblock %}
+{% block title %}{{ title }} – {{ app_name }}{% endblock %}
 {% block content %}
 {{ page_header(title) }}
 {{ empty_state("Bientôt disponible.", "clock", "Retour au tableau de bord", "/") }}

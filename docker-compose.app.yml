@@ -33,6 +33,9 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://immo:immo@db:5432/immo_ne
       ENVIRONMENT: docker
+      # Nom et logo affichés dans l'interface (facultatif ; logo dans web/static/brand/).
+      APP_NAME: ${APP_NAME:-Immo Collector}
+      APP_LOGO: ${APP_LOGO:-}
       # Génération des brouillons d'e-mails : valeurs lues dans le fichier .env à côté de ce fichier.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       EMAIL_SENDER_NAME: ${EMAIL_SENDER_NAME:-}

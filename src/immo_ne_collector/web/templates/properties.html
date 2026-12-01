@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, button, alert, toast, skeleton_cards, INPUT, SELECT, CHECKBOX, CHECK_LABEL, CARD, TRANS, FOCUS with context %}
 {% from "_icons.html" import icon %}
-{% block title %}Propriétés – Immo Collector{% endblock %}
+{% block title %}Propriétés – {{ app_name }}{% endblock %}
 {% block content %}
 {% call page_header("Propriétés", "Annonces de vente collectées et dédupliquées.") %}
   {{ button("Vérifier les doublons", href="/doublons", icon_name="copy", tip=TIPS.btn_duplicates, cls="dup-btn") }}

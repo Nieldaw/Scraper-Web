@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_components.html" import page_header, stat, section, table, empty_state, CODE, TR, TD with context %}
-{% block title %}Coûts Apify – Immo Collector{% endblock %}
+{% block title %}Coûts Apify – {{ app_name }}{% endblock %}
 {% block content %}
 {% set cur = overview.current %}
 {{ page_header("Coûts Apify", "Dépenses relevées dans la table apify_usage (alimentée par vos scripts). Montants en dollars US.") }}

@@ -6,7 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Immo NE Collector"
+    # Nom affiché dans la barre de navigation et le titre des pages (APP_NAME dans le .env).
+    app_name: str = "Immo Collector"
+    # Logo facultatif : nom d'un fichier placé dans web/static/brand/ (ex. logo.svg, logo.png).
+    # Absent ou introuvable = icône par défaut.
+    app_logo: str | None = None
     environment: str = "local"
     database_url: str = "postgresql+asyncpg://immo:immo@localhost:5432/immo_ne"
     inactive_after_days: int = 7
