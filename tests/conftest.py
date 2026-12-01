@@ -46,6 +46,7 @@ os.environ["SCHEDULER_ENABLED"] = "false"  # pas de collecte planifiée pendant 
 os.environ["SMTP_HOST"] = ""  # ni envoi d'e-mail réel (les tests injectent leur config)
 os.environ["TELEGRAM_BOT_TOKEN"] = ""  # ni message Telegram réel
 os.environ["TELEGRAM_CHAT_ID"] = ""
+os.environ["APP_NAME"] = "Immo Collector"  # nom fixe, quel que soit le .env
 get_settings.cache_clear()
 
 from immo_ne_collector.db import AsyncSessionLocal, Base, engine  # noqa: E402

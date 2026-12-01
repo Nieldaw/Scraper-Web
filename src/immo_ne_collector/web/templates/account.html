@@ -39,7 +39,7 @@
   <div class="alert-error-email space-y-1.5">
     <p class="{{ LABEL }}" data-tippy-content="{{ TIPS.alert_error_email }}">Erreurs de collecte (e-mail)</p>
     <p class="text-sm text-fg">{{ error_email or "Désactivé" }}</p>
-    <p class="{{ HINT }}">Sujet « [ERREUR] Immo Collector … » quand une collecte échoue ou s'arrête en partie.{% if not smtp_ready %} Nécessite SMTP dans le .env.{% endif %}</p>
+    <p class="{{ HINT }}">Sujet « [ERREUR] {{ app_name }} … » quand une collecte échoue ou s'arrête en partie.{% if not smtp_ready %} Nécessite SMTP dans le .env.{% endif %}</p>
     {{ button("Tester l'alerte d'erreur", icon_name="alert", disabled=not (smtp_ready and error_email), tip=TIPS.alert_error_test, attrs='formaction="/account/test-error-email"', cls="alert-test-error") }}
   </div>
   <div class="alert-telegram space-y-1.5">

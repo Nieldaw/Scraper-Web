@@ -13,7 +13,7 @@ Chaque étape inscrit son propre run dans ``daily_runs`` (page « Collectes »).
 à la fois. Une étape en échec n'empêche pas la suivante (les sources sont indépendantes).
 Après chaque étape, les nouveaux biens correspondant à un mandat actif sont signalés sur Telegram
 (services/mandate_alerts.py). À la fin, un résumé des nouveaux biens par canton part à l'adresse
-de notification de « Mon compte », et une alerte « [ERREUR] Immo Collector » part à
+de notification de « Mon compte », et une alerte « [ERREUR] <APP_NAME> » part à
 ``ERROR_NOTIFICATION_EMAIL`` si une étape a échoué (services/notifications.py).
 """
 

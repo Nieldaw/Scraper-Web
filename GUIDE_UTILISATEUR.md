@@ -82,7 +82,8 @@ Sous macOS ou Linux : même principe avec Docker Desktop, puis `./start.sh` (arr
 Le nom affiché en haut à gauche et dans l'onglet du navigateur vient de la ligne `APP_NAME=` du fichier
 `.env` (par ex. `APP_NAME=EstatePulse`). Pour un logo, déposez le fichier (carré, `logo.svg` ou
 `logo.png`) dans `src/immo_ne_collector/web/static/brand/` et ajoutez `APP_LOGO=logo.svg` au `.env`.
-Relancez ensuite l'application (`demarrer.bat`). Sans logo, l'icône par défaut reste affichée.
+Ce nom est aussi utilisé dans les e-mails et les messages Telegram. Relancez ensuite l'application
+(`demarrer.bat`). Sans logo, l'icône par défaut reste affichée.
 
 ## 3. Récupérer les annonces (première utilisation)
 
@@ -119,7 +120,7 @@ droite. Elle contient aussi :
     Si le PC était éteint à l'heure prévue, la collecte est rattrapée au démarrage, le jour même. Laissez
     le champ vide pour la désactiver.
   - **E-mail de notification** : après chaque collecte (automatique ou lancée à la main), cette adresse reçoit
-    le résumé des **nouveaux biens**, avec les cantons dans le sujet, par exemple « Immo Collector – NE, VD :
+    le résumé des **nouveaux biens**, avec les cantons dans le sujet, par exemple « Immopulse – NE, VD :
     5 nouveaux biens ». Aucun e-mail s'il n'y a rien de nouveau. Il faut que l'envoi d'e-mails (SMTP) soit
     configuré dans le `.env`. **Envoyer un e-mail de test** vérifie que tout fonctionne. Ce message part
     uniquement à **votre** adresse, jamais aux vendeurs.
@@ -343,7 +344,8 @@ Deux alertes s'ajoutent au résumé quotidien (réglages visibles dans **Mon com
 - **Erreur de collecte** : si une collecte échoue ou s'arrête en partie (site qui bloque, panne…), un
   e-mail part à l'adresse d'alerte (par défaut Yxdrasill@gmail.com, modifiable avec
   `ERROR_NOTIFICATION_EMAIL` dans le `.env`). Son sujet commence toujours par
-  **`[ERREUR] Immo Collector`** : dans Gmail, créez un filtre sur ce texte (étiquette, étoile…). Le
+  **`[ERREUR]`** suivi du nom de l'application (`APP_NAME`, par ex. `[ERREUR] Immopulse`) : dans
+  Gmail, créez un filtre sur ce texte, à adapter si vous changez de nom (étiquette, étoile…). Le
   bouton **Tester l'alerte d'erreur** envoie un faux message pour régler le filtre. Nécessite SMTP.
 - **Mandats (Telegram)** : dès qu'une étape de collecte trouve un **nouveau** bien qui correspond à un
   mandat actif, un message Telegram part tout de suite (titre, lieu, pièces, surface, prix, liens).

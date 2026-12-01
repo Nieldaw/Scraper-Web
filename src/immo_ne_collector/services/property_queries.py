@@ -129,7 +129,7 @@ TOOLTIPS: dict[str, str] = {
     "pref_test_email": "Envoie un message d'essai à l'adresse de notification "
     "(réglages SMTP du .env).",
     "alert_error_email": "Si une collecte échoue ou s'arrête en partie (site qui bloque…), un "
-    "e-mail dont le sujet commence par « [ERREUR] Immo Collector » part à cette adresse. "
+    "e-mail dont le sujet commence par « [ERREUR] » suivi du nom de l'application part à cette adresse. "
     "Modifiable avec ERROR_NOTIFICATION_EMAIL dans le .env.",
     "alert_error_test": "Envoie une fausse alerte d'erreur, pratique pour créer la règle Gmail.",
     "alert_telegram": "Dès qu'un nouveau bien correspond à un mandat actif, un message part sur "

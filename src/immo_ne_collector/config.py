@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # Nom affiché dans la barre de navigation et le titre des pages (APP_NAME dans le .env).
-    app_name: str = "Immo Collector"
+    app_name: str = "Immo Collector"  # = DEFAULT_APP_NAME
     # Logo facultatif : nom d'un fichier placé dans web/static/brand/ (ex. logo.svg, logo.png).
     # Absent ou introuvable = icône par défaut.
     app_logo: str | None = None
@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
 
     # E-mail d'alerte quand une collecte échoue ou n'aboutit qu'en partie (sujet commençant par
-    # « [ERREUR] Immo Collector », pour une règle Gmail). Vide = aucune alerte d'erreur.
+    # « [ERREUR] <APP_NAME> », pour une règle Gmail). Vide = aucune alerte d'erreur.
     error_notification_email: str | None = "Yxdrasill@gmail.com"
 
     # Telegram (services/telegram.py) : alerte immédiate quand un nouveau bien correspond à un
@@ -58,3 +58,11 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+DEFAULT_APP_NAME = "Immo Collector"
+
+
+def display_name(settings: Settings | None = None) -> str:
+    """Nom de l'application (APP_NAME) : interface, e-mails, Telegram."""
+    return ((settings or get_settings()).app_name or "").strip() or DEFAULT_APP_NAME

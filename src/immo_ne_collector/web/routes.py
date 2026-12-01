@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from immo_ne_collector.api.routes import mandate_create_to_criteria, property_to_out
-from immo_ne_collector.config import get_settings
+from immo_ne_collector.config import display_name, get_settings
 from immo_ne_collector.db import get_session
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.schemas import SearchMandateCreate
@@ -153,7 +153,7 @@ def app_logo_url(logo: str | None) -> str | None:
 
 _settings = get_settings()
 templates.env.globals.update(
-    app_name=_settings.app_name.strip() or "Immo Collector",
+    app_name=display_name(_settings),
     app_logo_url=app_logo_url(_settings.app_logo),
     status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
     price_change=price_change, format_chf=format_chf,

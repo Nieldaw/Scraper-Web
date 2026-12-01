@@ -16,6 +16,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from immo_ne_collector.config import display_name
 from immo_ne_collector.models import MandateAlert, Property, SearchMandate
 from immo_ne_collector.services.mandates import _criteria_from_mandate, _matches_criteria
 from immo_ne_collector.services.notifications import APP_URL, _canton, _price
@@ -103,7 +104,7 @@ def build_message(match: MandateMatch) -> str:
         facts.append(f"{_number(prop.living_area_m2)} m²")
     facts.append(_price(prop))
     lines = [
-        f"🎯 {noun} {names} : nouveau bien",
+        f"🎯 {display_name()} – {noun} {names} : nouveau bien",
         prop.title or "Sans titre",
         " · ".join(facts),
         f"{APP_URL}/properties/{prop.id}",
@@ -178,7 +179,7 @@ async def alert_new_mandate_matches(
 async def send_test_message(*, config: TelegramConfig | None = None) -> None:
     """Message d'essai (bouton de « Mon compte ») ; lève TelegramError."""
     await send_telegram(
-        "✅ Immo Collector : Telegram fonctionne.\n"
+        f"✅ {display_name()} : Telegram fonctionne.\n"
         "Vous recevrez ici une alerte dès qu'un nouveau bien correspond à un mandat actif.",
         config=config,
     )

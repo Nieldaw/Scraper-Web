@@ -143,7 +143,7 @@ async def test_nouveau_bien_correspondant_signale_une_seule_fois():
         )
     assert (result.reason, result.sent, result.matches) == ("sent", 1, 1)
     message = sent[0]
-    assert message.startswith("🎯 Mandat « Appart NE » : nouveau bien")
+    assert message.startswith("🎯 Immo Collector – Mandat « Appart NE » : nouveau bien")
     assert "Attique au lac" in message and "[NE] 2000 Neuchâtel" in message
     assert "4.5 pces · 110 m² · CHF 850'000" in message
     assert "/properties/" in message and "Annonce : https://www.anibis.ch/fr/d/1" in message
@@ -340,3 +340,36 @@ async def test_boutons_de_test_dans_mon_compte(monkeypatch):
         page = (await http.get(r.headers["location"])).text
     assert "Message de test envoyé sur Telegram." in page
     assert texts[0].startswith("✅ Immo Collector : Telegram fonctionne.")
+
+
+async def test_nom_de_l_application_dans_e_mails_et_telegram(monkeypatch):
+    from immo_ne_collector import config
+
+    monkeypatch.setenv("APP_NAME", "Immopulse")
+    config.get_settings.cache_clear()
+    try:
+        assert notifications.build_subject(["NE"], 2) == "Immopulse – NE : 2 nouveaux biens"
+        errors = notifications.CollectionErrors(crash="x")
+        assert notifications.build_error_subject(["NE"], errors) == (
+            "[ERREUR] Immopulse – NE : collecte en échec"
+        )
+        assert "— Immopulse (alerte" in notifications.build_error_body(errors)
+        sent = []
+        await notifications.send_test_error_email(config=SMTP, send=lambda c, m: sent.append(m))
+        assert sent[0]["Subject"] == "[ERREUR] Immopulse – test"
+        match = mandate_alerts.MandateMatch(_prop("Villa"), [_mandate()])
+        assert mandate_alerts.build_message(match).startswith("🎯 Immopulse – Mandat")
+        texts = []
+
+        async def fake_send(text, *, config=None, client=None):
+            texts.append(text)
+
+        monkeypatch.setattr(mandate_alerts, "send_telegram", fake_send)
+        await mandate_alerts.send_test_message()
+        assert texts[0].startswith("✅ Immopulse : Telegram fonctionne.")
+        monkeypatch.setenv("APP_NAME", "  ")
+        config.get_settings.cache_clear()
+        assert config.display_name() == "Immo Collector"
+    finally:
+        monkeypatch.undo()
+        config.get_settings.cache_clear()

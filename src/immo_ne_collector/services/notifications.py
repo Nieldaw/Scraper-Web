@@ -3,11 +3,11 @@
 Destinataire : l'adresse de notification enregistrée dans « Mon compte » (``app_settings``) ;
 vide = aucun e-mail. Serveur : les réglages ``SMTP_*`` du ``.env`` (même configuration que le
 bouton « Envoyer » de la prospection). Le sujet indique le ou les cantons concernés, ex.
-« Immo Collector – NE, VD : 5 nouveaux biens ».
+« Immopulse – NE, VD : 5 nouveaux biens » (nom de l'application : ``APP_NAME``).
 
 Alerte d'erreur : si une étape de la collecte échoue (FAILED) ou n'aboutit qu'en partie
 (PARTIAL, ex. site qui bloque), un e-mail séparé part à ``ERROR_NOTIFICATION_EMAIL`` (config),
-avec un sujet commençant par « [ERREUR] Immo Collector » pour une règle de filtrage Gmail.
+avec un sujet commençant par « [ERREUR] <APP_NAME> » pour une règle de filtrage Gmail.
 
 Ces messages ne partent que vers **vos propres adresses** : rien n'est jamais envoyé
 automatiquement aux vendeurs ou aux agences.
@@ -24,7 +24,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from immo_ne_collector.config import get_settings
+from immo_ne_collector.config import display_name, get_settings
 from immo_ne_collector.models import DailyRun, Property
 from immo_ne_collector.services import email_sending
 from immo_ne_collector.services.app_settings import get_app_settings
@@ -33,7 +33,6 @@ from immo_ne_collector.services.email_sending import SmtpConfig
 APP_URL = "http://localhost:8000"
 MAX_LISTED = 30
 UNKNOWN_CANTON = "?"
-ERROR_SUBJECT_PREFIX = "[ERREUR] Immo Collector"
 ERROR_STATUSES = ("FAILED", "PARTIAL")
 MAX_ERROR_TEXT = 1500
 
@@ -53,6 +52,11 @@ class NotificationResult:
     reason: str  # sent | no_recipient | not_configured | nothing_new | smtp
     subject: str | None = None
     detail: str | None = None
+
+
+def error_subject_prefix() -> str:
+    """« [ERREUR] Immopulse » : début fixe du sujet des alertes, pour un filtre Gmail."""
+    return f"[ERREUR] {display_name()}"
 
 
 def _canton(prop: Property) -> str:
@@ -75,7 +79,7 @@ async def summarize_new_properties(session: AsyncSession, since: datetime) -> Co
 def build_subject(cantons: list[str], new_count: int) -> str:
     where = ", ".join(cantons) if cantons else "Romandie"
     noun = "nouveau bien" if new_count == 1 else "nouveaux biens"
-    return f"Immo Collector – {where} : {new_count} {noun}"
+    return f"{display_name()} – {where} : {new_count} {noun}"
 
 
 def build_body(summary: CollectionSummary) -> str:
@@ -91,7 +95,7 @@ def build_body(summary: CollectionSummary) -> str:
         )
     if len(summary.new) > MAX_LISTED:
         lines.append(f"… et {len(summary.new) - MAX_LISTED} autre(s) : {APP_URL}/properties")
-    lines += ["", "— Immo Collector (message automatique envoyé à votre propre adresse)"]
+    lines += ["", f"— {display_name()} (message automatique envoyé à votre propre adresse)"]
     return "\n".join(lines)
 
 
@@ -158,8 +162,8 @@ async def send_test_email(
         )
     await send_email(
         prefs.notification_email,
-        "Immo Collector – e-mail de test",
-        "Ceci est un e-mail de test d'Immo Collector : les notifications fonctionnent.\n"
+        f"{display_name()} – e-mail de test",
+        f"Ceci est un e-mail de test de {display_name()} : les notifications fonctionnent.\n"
         "Après chaque collecte, vous recevrez ici le résumé des nouveaux biens par canton.",
         config=config,
         send=send,
@@ -217,7 +221,7 @@ def build_error_subject(cantons: list[str], errors: CollectionErrors) -> str:
     where = ", ".join(cantons) if cantons else "Romandie"
     failed = errors.crash or any(r.status == "FAILED" for r in errors.runs)
     what = "collecte en échec" if failed else "collecte incomplète"
-    return f"{ERROR_SUBJECT_PREFIX} – {where} : {what}"
+    return f"{error_subject_prefix()} – {where} : {what}"
 
 
 def build_error_body(errors: CollectionErrors, log_name: str | None = None) -> str:
@@ -244,7 +248,7 @@ def build_error_body(errors: CollectionErrors, log_name: str | None = None) -> s
     lines += [
         f"Détails : {APP_URL}/runs",
         "",
-        "— Immo Collector (alerte automatique envoyée à votre propre adresse)",
+        f"— {display_name()} (alerte automatique envoyée à votre propre adresse)",
     ]
     return "\n".join(lines)
 
@@ -259,7 +263,7 @@ async def notify_collection_errors(
     config: SmtpConfig | None = None,
     send: Callable | None = None,
 ) -> NotificationResult:
-    """E-mail « [ERREUR] Immo Collector … » si une étape a échoué ; rien si tout va bien."""
+    """E-mail « [ERREUR] <APP_NAME> … » si une étape a échoué ; rien si tout va bien."""
     to = error_recipient()
     if not to:
         return NotificationResult(False, "no_recipient")
@@ -289,9 +293,9 @@ async def send_test_error_email(
         )
     await send_email(
         to,
-        f"{ERROR_SUBJECT_PREFIX} – test",
-        "Ceci est une alerte d'erreur de test d'Immo Collector : aucune collecte n'a échoué.\n"
-        "Les vraies alertes ont un sujet commençant par « [ERREUR] Immo Collector ».",
+        f"{error_subject_prefix()} – test",
+        f"Ceci est une alerte d'erreur de test de {display_name()} : aucune collecte n'a échoué.\n"
+        f"Les vraies alertes ont un sujet commençant par « {error_subject_prefix()} ».",
         config=config,
         send=send,
     )
