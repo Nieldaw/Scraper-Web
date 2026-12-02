@@ -79,7 +79,7 @@ def test_templates_n_utilisent_que_les_jetons_du_theme():
 
 async def test_base_theme_polices_tailwind_tippy():
     async with _client() as http:
-        html = (await http.get("/chat")).text  # page sans base de données
+        html = (await http.get("/analysis")).text  # page sans base de données
     head = html.split("</head>")[0]
     # thème appliqué avant l'affichage, sombre par défaut
     assert 'localStorage.getItem("theme")' in head
@@ -100,7 +100,6 @@ async def test_base_theme_polices_tailwind_tippy():
 async def test_onglets_vides_masques_dans_la_navigation():
     async with _client() as http:
         html = (await http.get("/analysis")).text
-    assert 'href="/chat"' in html
     assert 'href="/analysis"' in html
     # Le compte n'est plus un onglet : il est dans le menu du profil (avatar en haut à droite).
     nav = html.split('aria-label="Navigation principale"')[1].split("</nav>")[0]

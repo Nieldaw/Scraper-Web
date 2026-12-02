@@ -66,12 +66,6 @@ def test_extract_image_url(raw, expected):
 # --- pages sans DB ----------------------------------------------------------------
 
 
-async def test_chat_page_sans_db(client):
-    r = await client.get("/chat")
-    assert r.status_code == 200
-    assert "Bientôt disponible" not in r.text and 'id="chat-form"' in r.text
-
-
 async def test_unknown_page_is_404(client):
     assert (await client.get("/nope")).status_code == 404
 

@@ -212,6 +212,7 @@ templates.env.globals.update(
     app_logo_url=app_logo_url(_settings.app_logo),
     theme_logos=theme_logos(),
     theme_brand=theme_brand(),
+    chat_max_chars=MAX_QUESTION_CHARS,
     theme_favicons=theme_favicons(),
     status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
     price_change=price_change, format_chf=format_chf,
@@ -1148,7 +1149,7 @@ async def analysis_page(request: Request):
     return _render(request, "analysis.html", "analysis", cantons=ROMANDY_CANTONS)
 
 
-@router.get("/chat", response_class=HTMLResponse)
-async def chat_page(request: Request):
-    # Page sans requête SQL : les messages passent par POST /api/chat depuis le navigateur.
-    return _render(request, "chat.html", "chat", max_chars=MAX_QUESTION_CHARS)
+@router.get("/chat", include_in_schema=False)
+async def chat_redirect():
+    # L'assistant est un panneau flottant présent sur toutes les pages : l'ancienne URL l'ouvre.
+    return RedirectResponse("/#chat", status_code=307)

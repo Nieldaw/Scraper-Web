@@ -110,7 +110,7 @@ async def test_monogramme_et_logo_texte_dans_la_barre(monkeypatch):
     monkeypatch.setitem(routes.templates.env.globals, "app_name", "Immopulse")
     monkeypatch.setitem(routes.templates.env.globals, "theme_brand", brand)
     async with _client() as http:
-        page = (await http.get("/chat")).text
+        page = (await http.get("/analysis")).text
     link = page.split('<a href="/" class="brand-link')[1].split("</a>")[0]  # un seul lien : accueil
     order = [link.index(n) for n in ("m-l.png", "m-d.png", "t-l.png", "t-d.png")]
     assert order == sorted(order)

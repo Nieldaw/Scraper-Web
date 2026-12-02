@@ -1,16 +1,19 @@
 {% from "_icons.html" import icon %}
 {% from "_components.html" import FOCUS, TRANS, INPUT with context %}
+{# Barre du haut : 4 entrées principales ; le reste est dans le menu « Outils ». #}
 {% set NAV = [
   ("dashboard", "/", "Tableau de bord", "home"),
   ("properties", "/properties", "Propriétés", "building"),
   ("mandates", "/mandates", "Mandats", "target"),
-  ("runs", "/runs", "Collectes", "clock"),
   ("prospection", "/prospection", "Prospection", "mail"),
+] %}
+{% set TOOLS = [
   ("analysis", "/analysis", "Analysis", "chart"),
-  ("chat", "/chat", "Chat", "chat"),
+  ("runs", "/runs", "Collectes", "clock"),
   ("costs", "/costs", "Coûts Apify", "chart"),
   ("settings", "/settings", "Configuration", "cog"),
 ] %}
+{% set TOOL_KEYS = TOOLS | map(attribute=0) | list %}
 <!doctype html>
 <html lang="fr" class="dark">
 <head>
@@ -79,6 +82,7 @@
   <script src="https://unpkg.com/driver.js@1.3.1/dist/driver.js.iife.js"></script>
   <script src="{{ asset('tour.js') }}" defer></script>
   <script src="{{ asset('ui.js') }}" defer></script>
+  <script src="{{ asset('chat.js') }}" defer></script>
 </head>
 <body class="min-h-screen bg-bg font-sans text-sm leading-relaxed text-fg antialiased">
   <header class="sticky top-0 z-40 border-b border-border bg-surface">
@@ -106,6 +110,14 @@
         <a href="{{ href }}"{% if key == "properties" %} data-tour="nav-properties"{% endif %}
            class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active == key else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
+        <details class="tools-menu relative flex items-stretch" data-close-outside>
+          <summary class="-mb-px inline-flex cursor-pointer list-none items-center gap-1.5 whitespace-nowrap border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active in TOOL_KEYS else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}" aria-label="Outils">{{ icon("cog") }}Outils{{ icon("chevron-down", 14) }}</summary>
+          <div class="absolute left-0 top-12 z-50 w-56 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
+            {% for key, href, label, ico in TOOLS %}
+            <a href="{{ href }}" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == key else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ico) }}{{ label }}</a>
+            {% endfor %}
+          </div>
+        </details>
       </nav>
 
       <div class="ml-auto flex items-center gap-2">
@@ -136,6 +148,10 @@
               <input type="search" name="q" placeholder="Rechercher…" aria-label="Rechercher" class="{{ INPUT }}">
             </form>
             {% for key, href, label, ico in NAV %}
+            <a href="{{ href }}" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == key else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}">{{ icon(ico) }}{{ label }}</a>
+            {% endfor %}
+            <p class="border-t border-border px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-muted">Outils</p>
+            {% for key, href, label, ico in TOOLS %}
             <a href="{{ href }}" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == key else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}">{{ icon(ico) }}{{ label }}</a>
             {% endfor %}
           </div>
@@ -202,5 +218,6 @@
       sync();
     })();
   </script>
+{% include "_chat_widget.html" %}
 </body>
 </html>

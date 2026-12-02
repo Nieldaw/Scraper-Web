@@ -278,3 +278,33 @@ async def test_page_doublons_et_bouton_sur_proprietes():
     assert "1 paire à 80 % ou plus" in page.text
     assert 'value="95" selected' in high
     assert odd.status_code == 200 and 'value="80" selected' in odd.text  # seuil hors liste
+
+
+@pytest.mark.db
+async def test_un_seul_lancement_enchaine_natif_puis_apify_meme_si_le_natif_echoue(
+    tmp_path, monkeypatch
+):
+    """Un clic : natif d'abord, puis Apify (homegate, immoscout), sans second clic ni arrêt."""
+    monkeypatch.setattr(collection_jobs, "ROOT", tmp_path)
+    monkeypatch.setattr(collection_jobs, "LOG_DIR", tmp_path / "logs")
+    monkeypatch.setattr(scraping_manager, "apify_problem", lambda: None)
+    real_build = scraping_manager.build_steps
+
+    def fake_build(request):
+        out = []
+        for i, step in enumerate(real_build(request)):
+            code = "import sys; print('étape %s'); sys.exit(1)" if i == 0 else "print('étape %s')"
+            out.append(
+                scraping_manager.Step(step.label, [sys.executable, "-c", code % step.label])
+            )
+        return out
+
+    monkeypatch.setattr(scraping_manager, "build_steps", fake_build)
+    log = await scraping_manager.launch_collection(
+        _request(["anibis", "lookmove", "homegate", "immoscout"])
+    )
+    await scraping_manager._task
+    text = log.read_text(encoding="utf-8")
+    labels = ("Scrapers natifs (anibis, lookmove)", "Apify (homegate)", "Apify (immoscout)")
+    positions = [text.index(f"étape {label}") for label in labels]
+    assert positions == sorted(positions)

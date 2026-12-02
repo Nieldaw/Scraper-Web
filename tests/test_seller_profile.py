@@ -156,7 +156,7 @@ async def test_rattrapage_depuis_les_fiches_en_cache(tmp_path):
 
 async def test_avatar_profil_dans_la_barre_du_haut():
     async with _client() as http:
-        html = (await http.get("/chat")).text
+        html = (await http.get("/analysis")).text
     header = html.split("<header")[1].split("</header>")[0]
     profile = header.split('class="profile-menu')[1].split("</details>")[0]
     assert 'aria-label="Profil : Collecteur"' in profile
