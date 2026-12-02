@@ -17,6 +17,7 @@ async def test_nom_et_logo_dans_la_barre_et_les_titres(monkeypatch, tmp_path):
     monkeypatch.setitem(globals_, "app_name", "EstatePulse")
     monkeypatch.setitem(globals_, "app_logo_url", None)
     monkeypatch.setitem(globals_, "theme_logos", None)
+    monkeypatch.setitem(globals_, "theme_brand", None)
     monkeypatch.setitem(globals_, "theme_favicons", [])
     async with _client() as http:
         page = (await http.get("/properties")).text
@@ -46,6 +47,7 @@ def test_logo_seulement_depuis_le_dossier_brand(monkeypatch, tmp_path):
 async def test_logo_et_favicon_selon_le_theme(monkeypatch):
     globals_ = routes.templates.env.globals
     monkeypatch.setitem(globals_, "app_name", "Immopulse")
+    monkeypatch.setitem(globals_, "theme_brand", None)  # sinon les PNG de brand/ priment
     monkeypatch.setitem(
         globals_, "theme_logos", {"light": "/static/brand/L.svg", "dark": "/static/brand/D.svg"}
     )
@@ -98,3 +100,32 @@ def test_logos_livres_ont_un_viewbox():
     for theme in ("light", "dark"):
         head = (routes.BRAND_DIR / f"logo-{theme}.svg").read_text()[:400]
         assert 'viewBox="' in head
+
+
+async def test_monogramme_et_logo_texte_dans_la_barre(monkeypatch):
+    brand = {
+        "monogram": {"light": "/static/brand/m-l.png", "dark": "/static/brand/m-d.png"},
+        "wordmark": {"light": "/static/brand/t-l.png", "dark": "/static/brand/t-d.png"},
+    }
+    monkeypatch.setitem(routes.templates.env.globals, "app_name", "Immopulse")
+    monkeypatch.setitem(routes.templates.env.globals, "theme_brand", brand)
+    async with _client() as http:
+        page = (await http.get("/chat")).text
+    link = page.split('<a href="/" class="brand-link')[1].split("</a>")[0]  # un seul lien : accueil
+    order = [link.index(n) for n in ("m-l.png", "m-d.png", "t-l.png", "t-d.png")]
+    assert order == sorted(order)
+    assert link.count("brand-light") == 2 and link.count("brand-dark") == 2
+    assert 'alt="Immopulse"' in link and "app-logo" not in link
+
+
+def test_theme_brand_exige_les_quatre_png(monkeypatch, tmp_path):
+    (tmp_path / "brand").mkdir()
+    monkeypatch.setattr(routes, "BRAND_DIR", tmp_path / "brand")
+    monkeypatch.setattr(routes, "STATIC_DIR", tmp_path)
+    assert routes.theme_brand() is None
+    for stem in ("monogram", "logo"):
+        for t in ("light", "dark"):
+            (tmp_path / "brand" / f"{stem}-{t}.png").write_bytes(b"png")
+    got = routes.theme_brand()
+    assert got["monogram"]["dark"].startswith("/static/brand/monogram-dark.png")
+    assert got["wordmark"]["light"].startswith("/static/brand/logo-light.png")

@@ -170,6 +170,25 @@ def theme_logos() -> dict[str, str] | None:
     return {t: found[t] or found["dark" if t == "light" else "light"] for t in THEMES}
 
 
+def theme_brand() -> dict[str, dict[str, str]] | None:
+    """Monogramme + logo texte par thème : {"monogram": {light, dark}, "wordmark": {…}}.
+
+    Les PNG recadrés de brand/nav/ sont préférés (marges transparentes retirées, taille barre) ;
+    à défaut ceux de brand/. Sans paire complète monogramme + texte : None (repli sur le SVG).
+    """
+    def find(stem: str, theme: str) -> str | None:
+        name = f"{stem}-{theme}.png"
+        return _brand_file(f"nav/{name}") or _brand_file(name)
+
+    brand = {
+        key: {t: find(stem, t) for t in THEMES}
+        for key, stem in (("monogram", "monogram"), ("wordmark", "logo"))
+    }
+    if not all(url for urls in brand.values() for url in urls.values()):
+        return None
+    return brand
+
+
 def theme_favicons() -> list[dict]:
     """Balises <link> d'icônes avec une URL par thème (brand/favicon/light|dark/…).
 
@@ -191,6 +210,7 @@ templates.env.globals.update(
     app_name=display_name(_settings),
     app_logo_url=app_logo_url(_settings.app_logo),
     theme_logos=theme_logos(),
+    theme_brand=theme_brand(),
     theme_favicons=theme_favicons(),
     status_fr=status_display, TIPS=TOOLTIPS, LOCAL_TZ=LOCAL_TZ, is_recent=is_recent, asset=asset,
     price_change=price_change, format_chf=format_chf,

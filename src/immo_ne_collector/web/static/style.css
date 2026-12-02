@@ -112,3 +112,11 @@ body .driver-popover-footer button {
 body .driver-popover-footer button:hover { border-color: rgb(var(--accent) / .5); }
 body .driver-popover-footer .driver-popover-next-btn { background: rgb(var(--accent)); color: rgb(var(--accent-fg)); border-color: rgb(var(--accent)); }
 body .driver-popover-close-btn { color: rgb(var(--text-muted)); }
+
+/* Marque dans la barre : monogramme à gauche, logo texte à droite, version selon le thème. */
+.brand-lockup { display: flex; align-items: center; gap: 10px; }
+.brand-lockup img { display: block; width: auto; }
+.brand-monogram { height: 32px; }
+.brand-wordmark { height: 26px; }
+html.dark .brand-light, html:not(.dark) .brand-dark { display: none; }
+.brand-link { margin-right: 8px; }

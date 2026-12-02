@@ -82,8 +82,15 @@
 <body class="min-h-screen bg-bg font-sans text-sm leading-relaxed text-fg antialiased">
   <header class="sticky top-0 z-40 border-b border-border bg-surface">
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-      <a href="/" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}">
-        {% if theme_logos %}{# logo complet (nom compris) : une version par thème #}
+      <a href="/" class="brand-link inline-flex shrink-0 items-center whitespace-nowrap rounded-lg text-sm font-semibold tracking-tight text-fg {{ FOCUS }}" aria-label="{{ app_name }} – accueil">
+        {% if theme_brand %}{# monogramme à gauche + logo texte à droite, une version par thème #}
+        <span class="brand-lockup">
+          <img src="{{ theme_brand.monogram.light }}" alt="" class="brand-monogram brand-light">
+          <img src="{{ theme_brand.monogram.dark }}" alt="" class="brand-monogram brand-dark">
+          <img src="{{ theme_brand.wordmark.light }}" alt="{{ app_name }}" class="brand-wordmark brand-light">
+          <img src="{{ theme_brand.wordmark.dark }}" alt="{{ app_name }}" class="brand-wordmark brand-dark">
+        </span>
+        {% elif theme_logos %}{# logo complet (nom compris) : une version par thème #}
         <img src="{{ theme_logos.light }}" alt="{{ app_name }}" class="app-logo app-logo-light block h-7 w-auto dark:hidden">
         <img src="{{ theme_logos.dark }}" alt="{{ app_name }}" class="app-logo app-logo-dark hidden h-7 w-auto dark:block">
         {% else %}

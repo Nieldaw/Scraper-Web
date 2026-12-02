@@ -6,6 +6,10 @@ Fichiers détectés automatiquement (relancer l'application après un changement
 - logo-light.svg / logo-dark.svg : logo complet (nom compris) pour le mode clair / sombre,
   affiché en haut à gauche à la place du nom. Le SVG doit avoir un attribut viewBox, sinon il
   ne se réduit pas à la hauteur de la barre (environ 28 px).
+- monogram-light.png / monogram-dark.png (carré) + logo-light.png / logo-dark.png (texte) :
+  barre du haut = monogramme à gauche, logo texte à droite (prioritaire sur les logo-*.svg).
+  nav/ contient les mêmes PNG recadrés (marges transparentes retirées) et réduits, préférés
+  quand ils existent : à régénérer si les PNG sources changent.
 - favicon/light/ et favicon/dark/ : favicon.ico, favicon-16x16.png, favicon-32x32.png,
   apple-touch-icon.png, site.webmanifest… L'icône de l'onglet suit le thème choisi.
 
