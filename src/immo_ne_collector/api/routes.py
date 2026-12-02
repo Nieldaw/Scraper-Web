@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,7 @@ from immo_ne_collector.schemas import (
     StatsOut,
 )
 from immo_ne_collector.services.analytics import MAX_MONTHS, build_analytics
+from immo_ne_collector.services.chat import MAX_QUESTION_CHARS, answer_question
 from immo_ne_collector.services.mandates import (
     MandateCriteria,
     apply_search_mandate,
@@ -220,3 +222,16 @@ async def analytics(
     if canton.strip().upper() not in ROMANDY_CANTONS:
         raise HTTPException(status_code=422, detail="Canton inconnu (GE, VD, NE, JU, FR, VS).")
     return await build_analytics(session, canton, months)
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+
+
+@router.post("/chat")
+async def chat(payload: ChatRequest) -> dict:
+    """Question en langage naturel -> réponse, requête SQL et tableau (simulé pour l'instant)."""
+    question = payload.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="La question est vide.")
+    return (await answer_question(question)).to_dict()

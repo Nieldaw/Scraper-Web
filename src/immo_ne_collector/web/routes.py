@@ -42,6 +42,7 @@ from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
 from immo_ne_collector.services.app_settings import get_app_settings, save_app_settings
+from immo_ne_collector.services.chat import MAX_QUESTION_CHARS
 from immo_ne_collector.services.collection_jobs import (
     DISABLED_SOURCES,
     ENABLED_SOURCES,
@@ -225,7 +226,6 @@ STATUS_TABS = (
     ("modified", "Modifiés"),
     ("inactive", "Plus disponible"),
 )
-SOON_PAGES = {"chat": "Chat"}
 PAGE_SIZE = 24
 
 
@@ -1148,9 +1148,7 @@ async def analysis_page(request: Request):
     return _render(request, "analysis.html", "analysis", cantons=ROMANDY_CANTONS)
 
 
-@router.get("/{slug}", response_class=HTMLResponse)
-async def coming_soon(slug: str, request: Request):
-    title = SOON_PAGES.get(slug)
-    if title is None:
-        raise HTTPException(status_code=404, detail="Page introuvable")
-    return _render(request, "soon.html", slug, title=title)
+@router.get("/chat", response_class=HTMLResponse)
+async def chat_page(request: Request):
+    # Page sans requête SQL : les messages passent par POST /api/chat depuis le navigateur.
+    return _render(request, "chat.html", "chat", max_chars=MAX_QUESTION_CHARS)

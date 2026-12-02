@@ -120,3 +120,7 @@ body .driver-popover-close-btn { color: rgb(var(--text-muted)); }
 .brand-wordmark { height: 26px; }
 html.dark .brand-light, html:not(.dark) .brand-dark { display: none; }
 .brand-link { margin-right: 8px; }
+
+/* Page /chat : panneau à hauteur de fenêtre, zone de messages qui défile. */
+.chat-panel { height: calc(100vh - 14rem); min-height: 26rem; }
+#chat-input { min-height: 2.25rem; }

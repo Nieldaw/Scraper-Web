@@ -100,7 +100,7 @@ async def test_base_theme_polices_tailwind_tippy():
 async def test_onglets_vides_masques_dans_la_navigation():
     async with _client() as http:
         html = (await http.get("/analysis")).text
-    assert 'href="/chat"' not in html
+    assert 'href="/chat"' in html
     assert 'href="/analysis"' in html
     # Le compte n'est plus un onglet : il est dans le menu du profil (avatar en haut à droite).
     nav = html.split('aria-label="Navigation principale"')[1].split("</nav>")[0]
