@@ -193,7 +193,8 @@ async def answer_question(question: str) -> ChatAnswer:
     try:
         return await ask_claude(client, question, model)
     except anthropic.AuthenticationError:
-        return _error("La clé ANTHROPIC_API_KEY est refusée par Anthropic : vérifiez-la.")
+        logger.warning("Chat : clé ANTHROPIC_API_KEY refusée, mode démo")
+        return mock_answer(question, "la clé ANTHROPIC_API_KEY est refusée par Anthropic")
     except anthropic.RateLimitError:
         return _error("Limite d'utilisation de l'API Anthropic atteinte : réessayez plus tard.")
     except anthropic.APIError as exc:

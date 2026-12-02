@@ -1,15 +1,15 @@
 {% from "_icons.html" import icon %}
 {% from "_components.html" import FOCUS, TRANS, INPUT with context %}
-{# Barre du haut : 4 entrées principales ; le reste est dans le menu « Outils ». #}
+{# Barre du haut : 5 onglets au centre ; le menu « Outils » est à droite, après la recherche. #}
 {% set NAV = [
   ("dashboard", "/", "Tableau de bord", "home"),
   ("properties", "/properties", "Propriétés", "building"),
   ("mandates", "/mandates", "Mandats", "target"),
   ("prospection", "/prospection", "Prospection", "mail"),
+  ("runs", "/runs", "Collectes", "clock"),
 ] %}
 {% set TOOLS = [
   ("analysis", "/analysis", "Analysis", "chart"),
-  ("runs", "/runs", "Collectes", "clock"),
   ("costs", "/costs", "Coûts Apify", "chart"),
   ("settings", "/settings", "Configuration", "cog"),
 ] %}
@@ -110,14 +110,6 @@
         <a href="{{ href }}"{% if key == "properties" %} data-tour="nav-properties"{% endif %}
            class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active == key else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
-        <details class="tools-menu relative flex items-stretch" data-close-outside>
-          <summary class="-mb-px inline-flex cursor-pointer list-none items-center gap-1.5 whitespace-nowrap border-b-2 text-sm font-medium {{ 'border-accent text-fg' if active in TOOL_KEYS else 'border-transparent text-muted hover:text-fg' }} {{ TRANS }} {{ FOCUS }}" aria-label="Outils">{{ icon("cog") }}Outils{{ icon("chevron-down", 14) }}</summary>
-          <div class="absolute left-0 top-12 z-50 w-56 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
-            {% for key, href, label, ico in TOOLS %}
-            <a href="{{ href }}" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == key else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ico) }}{{ label }}</a>
-            {% endfor %}
-          </div>
-        </details>
       </nav>
 
       <div class="ml-auto flex items-center gap-2">
@@ -125,6 +117,14 @@
           <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{{ icon("search") }}</span>
           <input type="search" name="q" placeholder="Rechercher un bien, une ville…" aria-label="Rechercher" class="{{ INPUT }} w-64 pl-10">
         </form>
+        <details class="tools-menu relative hidden lg:block" data-close-outside>
+          <summary class="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active in TOOL_KEYS else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}" aria-label="Outils">{{ icon("cog") }}Outils{{ icon("chevron-down", 14) }}</summary>
+          <div class="absolute right-0 top-11 z-50 w-56 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
+            {% for key, href, label, ico in TOOLS %}
+            <a href="{{ href }}" class="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ 'bg-surface-2 text-fg' if active == key else 'text-muted hover:bg-surface-2 hover:text-fg' }} {{ TRANS }} {{ FOCUS }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ico) }}{{ label }}</a>
+            {% endfor %}
+          </div>
+        </details>
         <a href="/properties?tour=1" class="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}" data-tippy-content="{{ TIPS.tour }}" aria-label="Visite guidée">{{ icon("help") }}</a>
         <button type="button" class="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg {{ TRANS }} {{ FOCUS }}" data-theme-toggle aria-pressed="true" aria-label="Passer en mode clair" data-tippy-content="{{ TIPS.theme }}">
           <span class="hidden dark:inline">{{ icon("sun") }}</span><span class="dark:hidden">{{ icon("moon") }}</span>

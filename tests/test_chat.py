@@ -139,23 +139,25 @@ async def test_erreur_api_anthropic_message_lisible(monkeypatch):
     monkeypatch.setattr(chat, "get_api_key", lambda: "sk-test")
     monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda api_key: NS(messages=NS(create=create)))
     out = await chat.answer_question("Bonjour")
-    assert out.error and "ANTHROPIC_API_KEY" in out.answer and "sk-test" not in out.answer
+    assert out.mock and "ANTHROPIC_API_KEY" in out.answer and "sk-test" not in out.answer
 
 
 # --- barre du haut, menu Outils et bulle flottante ------------------------------------------
 
 
-async def test_barre_du_haut_quatre_entrees_et_menu_outils():
+async def test_barre_du_haut_cinq_onglets_et_menu_outils_a_droite():
     async with _client() as http:
         html = (await http.get("/analysis")).text
     nav = html.split('aria-label="Navigation principale"')[1].split("</nav>")[0]
-    main, tools = nav.split('<details class="tools-menu', 1)
-    for href in ("/", "/properties", "/mandates", "/prospection"):
-        assert f'href="{href}"' in main, href
-    for href in ("/analysis", "/runs", "/costs", "/settings"):
-        assert f'href="{href}"' not in main and f'href="{href}"' in tools, href
-    assert "Outils" in tools and 'href="/chat"' not in nav
-    assert "border-accent text-fg" in tools.split("</summary>")[0]  # /analysis est dans Outils
+    for href in ("/", "/properties", "/mandates", "/prospection", "/runs"):
+        assert f'href="{href}"' in nav, href
+    assert "tools-menu" not in nav and 'href="/chat"' not in nav
+    right = html.split('role="search" data-tour="search"')[1]
+    tools = right.split('<details class="tools-menu', 1)[1].split("</details>")[0]
+    for href in ("/analysis", "/costs", "/settings"):
+        assert f'href="{href}"' in tools, href
+    assert 'href="/runs"' not in tools and "Outils" in tools
+    assert "bg-surface-2 text-fg" in tools.split("</summary>")[0]  # /analysis est dans Outils
 
 
 async def test_bulle_et_panneau_de_chat_sur_chaque_page():
