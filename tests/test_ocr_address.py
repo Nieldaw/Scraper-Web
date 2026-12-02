@@ -144,3 +144,87 @@ def test_extract_text_sans_dependances(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", no_tesseract)
     with pytest.raises(OcrUnavailableError):
         normalization.extract_text_from_image(b"...")
+
+
+# --- OCR réel sur une image générée (nécessite pytesseract, Pillow et le binaire tesseract) ---
+
+
+def _tesseract_ready() -> bool:
+    import shutil
+
+    try:
+        import PIL  # noqa: F401
+        import pytesseract  # noqa: F401
+    except ImportError:
+        return False
+    return shutil.which("tesseract") is not None
+
+
+needs_tesseract = pytest.mark.skipif(
+    not _tesseract_ready(), reason="OCR non installé (pip install -e '.[ocr]' + tesseract-ocr)"
+)
+
+
+def _image_with_text(lines: list[str]) -> bytes:
+    """PNG noir sur blanc, comme un panneau de rue photographié de face."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", 48)
+    except OSError:
+        font = ImageFont.load_default(size=48)
+    image = Image.new("RGB", (1000, 90 * len(lines) + 60), "white")
+    draw = ImageDraw.Draw(image)
+    for index, line in enumerate(lines):
+        draw.text((40, 30 + 90 * index), line, fill="black", font=font)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+@needs_tesseract
+def test_ocr_reel_lit_l_adresse_sur_une_image():
+    content = _image_with_text(["A VENDRE", "Rue du Seyon 12"])
+    text = normalization.extract_text_from_image(content, lang="fra")
+    assert find_street_address_in_text(text) == "Rue du Seyon 12"
+
+
+@needs_tesseract
+async def test_ocr_reel_remplace_l_adresse_vide():
+    images = {
+        "https://img.test/salon.png": _image_with_text(["Salon lumineux, 4.5 pièces"]),
+        "https://img.test/panneau.png": _image_with_text(["Route de Neuchâtel 25"]),
+    }
+
+    async def fetch(url):
+        return images[url]
+
+    listing = _listing(images=tuple(images))
+    assert listing.address_full is None
+    batch = collection.CollectionBatch(source="test", collected_count=1, listings=[listing])
+    done, found = await collection.apply_ocr_address_completion(
+        batch, enabled=True, fetch_image=fetch
+    )
+    result = done.listings[0]
+    assert found == 1
+    assert result.address_full == "Route de Neuchâtel 25"
+    assert result.raw_data["address_source"] == "ocr"
+    assert result.raw_data["ocr_image_url"] == "https://img.test/panneau.png"
+    assert "address_full" not in result.missing_fields
+
+
+def test_ocr_installe_dans_l_extra_et_les_images_docker():
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    ocr = project["project"]["optional-dependencies"]["ocr"]
+    assert any(d.startswith("pytesseract") for d in ocr)
+    assert any(d.startswith("Pillow") for d in ocr)
+    for dockerfile in ("Dockerfile", "Dockerfile.app"):
+        content = (root / dockerfile).read_text(encoding="utf-8")
+        assert "tesseract-ocr tesseract-ocr-fra" in content
+        assert "ocr]'" in content

@@ -8,14 +8,20 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# Binaire tesseract + langues fr/de pour l'OCR des photos (OCR_ENABLED=true, adresse manquante).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu \
+    && rm -rf /var/lib/apt/lists/*
+
 # Installation en mode éditable : le code reste dans /app/src, et les chemins relatifs du projet
 # (scripts/, data/, migrations/) restent valides. L'extra « apify » installe apify-client : le
-# gestionnaire de collecte peut lancer Homegate / ImmoScout24 dès qu'APIFY_TOKEN est renseigné.
+# gestionnaire de collecte peut lancer Homegate / ImmoScout24 dès qu'APIFY_TOKEN est renseigné ;
+# l'extra « ocr » installe pytesseract + Pillow.
 COPY pyproject.toml alembic.ini ./
 COPY src ./src
 COPY scripts ./scripts
 COPY migrations ./migrations
-RUN pip install -e '.[apify]'
+RUN pip install -e '.[apify,ocr]'
 
 # Dossiers de travail (montés depuis l'hôte par docker-compose.app.yml).
 RUN mkdir -p data/cache/html data/exports data/logs

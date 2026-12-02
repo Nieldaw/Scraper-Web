@@ -27,7 +27,10 @@ from immo_ne_collector.scrapers.http_fetcher import (
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper, LookmoveParseError
 from immo_ne_collector.scrapers.safety import SafetyConfig
 from immo_ne_collector.services.anibis_filters import FilterStats, filter_collection_batch
-from immo_ne_collector.services.collection import collect_and_normalize
+from immo_ne_collector.services.collection import (
+    apply_ocr_address_completion,
+    collect_and_normalize,
+)
 from immo_ne_collector.services.deduplication import (
     ListingCandidate,
     MatchOutcome,
@@ -372,6 +375,9 @@ async def _collect_source(
         transaction_type="sale",
         canton="NE",
     )
+    filtered_batch, ocr_found = await apply_ocr_address_completion(filtered_batch)
+    if ocr_found:
+        print(f"[{name}] OCR des photos : {ocr_found} adresse(s) retrouvée(s), à vérifier.")
     persistence = await persist_collection_batch(filtered_batch)
     return SourceRunResult(name=name, cache_path=cache_path, stats=stats, persistence=persistence)
 

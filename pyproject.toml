@@ -29,7 +29,8 @@ dependencies = [
 # Collecte Homegate / ImmoScout24 via l'API Apify (gestionnaire de collecte) : pip install -e '.[apify]'
 # Installé d'office par Dockerfile et Dockerfile.app. Testé avec apify-client 3.5.
 apify = ["apify-client>=1.8,<4"]
-# OCR des photos (adresse manquante) : pip install -e '.[ocr]' + binaire tesseract (apt install tesseract-ocr tesseract-ocr-fra)
+# OCR des photos (adresse manquante) : pip install -e '.[ocr]' + binaire tesseract
+# (apt install tesseract-ocr tesseract-ocr-fra). Installé d'office par Dockerfile et Dockerfile.app.
 ocr = ["pytesseract>=0.3.10", "Pillow>=10.0"]
 dev = [
     "pytest>=8.3",

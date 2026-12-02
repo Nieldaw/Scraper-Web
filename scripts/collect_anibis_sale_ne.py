@@ -20,7 +20,10 @@ from immo_ne_collector.scrapers.http_fetcher import (
 )
 from immo_ne_collector.scrapers.safety import SafetyConfig
 from immo_ne_collector.services.anibis_filters import filter_collection_batch
-from immo_ne_collector.services.collection import collect_and_normalize
+from immo_ne_collector.services.collection import (
+    apply_ocr_address_completion,
+    collect_and_normalize,
+)
 from immo_ne_collector.services.exports import export_all_csv
 from immo_ne_collector.services.persistence import persist_collection_batch
 from immo_ne_collector.services.quality import export_quality_report_csv
@@ -183,6 +186,9 @@ async def _run(args: argparse.Namespace) -> int:
             transaction_type="sale",
             canton="NE",
         )
+        filtered_batch, ocr_found = await apply_ocr_address_completion(filtered_batch)
+        if ocr_found:
+            print(f"OCR des photos : {ocr_found} adresse(s) retrouvée(s), à vérifier.")
         persistence_result = await persist_collection_batch(filtered_batch)
 
         parsed_pages += 1

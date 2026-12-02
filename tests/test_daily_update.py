@@ -181,7 +181,7 @@ def test_apify_client_dans_l_extra_et_les_images_docker():
     assert any(
         d.startswith("apify-client") for d in project["project"]["optional-dependencies"]["apify"]
     )
-    assert "'.[dev,apify]'" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "'.[apify]'" in (ROOT / "Dockerfile.app").read_text(encoding="utf-8")
+    assert "'.[dev,apify,ocr]'" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "'.[apify,ocr]'" in (ROOT / "Dockerfile.app").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.app.yml").read_text(encoding="utf-8")
     assert "APIFY_TOKEN: ${APIFY_TOKEN:-}" in compose
