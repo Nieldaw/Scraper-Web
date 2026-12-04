@@ -43,7 +43,9 @@ from immo_ne_collector.services.collection_jobs import (
     running_collection,
 )
 
-NATIVE_SOURCES = ("anibis", "lookmove", "realadvisor", "immostreet")
+NATIVE_SOURCES = (
+    "anibis", "lookmove", "realadvisor", "immostreet", "dreamo", "urbanhome", "aclado",
+)  # fmt: skip
 APIFY_SOURCES = ("homegate", "immoscout", "comparis")
 APIFY_DEFAULT_ITEMS = 20  # annonces par canton si « Annonces max » est vide
 APIFY_MAX_ITEMS = 100  # = MAX_ITEMS_CAP du script : pas de collecte de masse (et coût maîtrisé)

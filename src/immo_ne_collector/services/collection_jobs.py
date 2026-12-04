@@ -29,6 +29,9 @@ ENABLED_SOURCES: dict[str, str] = {
     "lookmove": "Lookmove",
     "realadvisor": "RealAdvisor",
     "immostreet": "Immostreet",
+    "dreamo": "Dreamo",
+    "urbanhome": "Urbanhome",
+    "aclado": "Aclado (commercial)",
     "homegate": "Homegate",
     "immoscout": "ImmoScout24",
     "comparis": "Comparis",
@@ -46,6 +49,13 @@ SOURCE_NOTES: dict[str, str] = {
     "« Pages ».",
     "immostreet": "Scraper natif, gratuit. Portail du groupe Homegate/ImmoScout24 : mêmes "
     "annonces, sans passer par Apify (appartements + maisons, 20 annonces par page).",
+    "dreamo": "Scraper natif, gratuit. Appartements + maisons à vendre par canton, 19 annonces "
+    "par page.",
+    "urbanhome": "Scraper natif, gratuit. Logements à vendre par canton, 18 annonces par page.",
+    "aclado": "Scraper natif, gratuit. Immobilier commercial à vendre (bureaux, commerces, "
+    "restauration, terrains) : 20 fiches au plus par canton, quel que soit « Pages ».",
+    "acheter_louer": "Indisponible : protection anti-bot Cloudflare (HTTP 403 + challenge) dès "
+    "la première requête, bien que robots.txt soit permissif.",
     "newhome": "Indisponible : protection anti-bot Cloudflare (HTTP 403 + challenge) dès la "
     "première requête. Pas d'acteur Apify configuré.",
     "immobilier_ch": "Indisponible : le site renvoie un challenge anti-bot (AWS WAF) aux robots "
@@ -55,7 +65,11 @@ SOURCE_NOTES: dict[str, str] = {
     "direct (DataDome). Coût comparé aux autres sites dans « Coûts Apify ».",
 }
 # Sources connues mais non lançables depuis l'interface (raison dans SOURCE_NOTES).
-DISABLED_SOURCES: dict[str, str] = {"immobilier_ch": "Immobilier.ch", "newhome": "Newhome"}
+DISABLED_SOURCES: dict[str, str] = {
+    "immobilier_ch": "Immobilier.ch",
+    "newhome": "Newhome",
+    "acheter_louer": "Acheter-Louer",
+}
 MAX_PAGES_UI = 5
 MAX_LISTINGS_UI = 500
 MAX_DETAILS_UI = 100

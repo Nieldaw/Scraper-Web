@@ -269,7 +269,73 @@ def _newhome_config(canton: str) -> SourceCantonConfig:
     )
 
 
+def _dreamo_config(canton: str) -> SourceCantonConfig:
+    base = "https://www.dreamo.ch/fr/recherche/achat"
+    slug = _CANTON_SLUGS[canton]
+    return SourceCantonConfig(
+        source="dreamo",
+        canton=canton,
+        url=f"{base}/appartement-canton-{slug}",
+        enabled=True,
+        urls=(
+            SourceUrlConfig(url=f"{base}/appartement-canton-{slug}", url_kind="appartement"),
+            SourceUrlConfig(url=f"{base}/maison-canton-{slug}", url_kind="maison"),
+        ),
+        note=(
+            "Dreamo (groupe Immomig), robots.txt OK pour les recherches ; pagination ?page=N "
+            "(19 annonces/page). La pagination AJAX /fr/a/… est interdite par robots.txt."
+        ),
+    )
+
+
+def _urbanhome_config(canton: str) -> SourceCantonConfig:
+    url = f"https://www.urbanhome.ch/suchen/kaufen/wohnen/{canton.lower()}"
+    return SourceCantonConfig(
+        source="urbanhome",
+        canton=canton,
+        url=url,
+        enabled=True,
+        urls=(SourceUrlConfig(url=url, url_kind="logement"),),
+        note=(
+            "Urbanhome, URL canonique du site pour « acheter, logement » dans le canton ; "
+            "pagination ?page=N (18 annonces/page). Photos (/public/) jamais téléchargées."
+        ),
+    )
+
+
+def _aclado_config(canton: str) -> SourceCantonConfig:
+    return SourceCantonConfig(
+        source="aclado",
+        canton=canton,
+        url="https://aclado.ch/sitemap.xml",
+        enabled=True,
+        urls=(SourceUrlConfig(url="https://aclado.ch/sitemap.xml", url_kind="commercial"),),
+        note=(
+            "Aclado (immobilier commercial) : fiches « à vendre » du sitemap dont la localité est "
+            "dans le canton, 20 fiches au plus par canton (JSON-LD de chaque fiche)."
+        ),
+    )
+
+
+def _acheter_louer_config(canton: str) -> SourceCantonConfig:
+    return SourceCantonConfig(
+        source="acheter_louer",
+        canton=canton,
+        url=None,
+        enabled=False,
+        note=(
+            "Acheter-Louer.ch est protégé par Cloudflare (HTTP 403 + challenge dès la page "
+            "d'accueil, bien que robots.txt soit permissif) : pas de collecte native sans "
+            "contournement."
+        ),
+    )
+
+
 _REALADVISOR_CONFIGS = {canton: _realadvisor_config(canton) for canton in _CANTON_SLUGS}
+_DREAMO_CONFIGS = {canton: _dreamo_config(canton) for canton in _CANTON_SLUGS}
+_URBANHOME_CONFIGS = {canton: _urbanhome_config(canton) for canton in _CANTON_SLUGS}
+_ACLADO_CONFIGS = {canton: _aclado_config(canton) for canton in _CANTON_SLUGS}
+_ACHETER_LOUER_CONFIGS = {canton: _acheter_louer_config(canton) for canton in _CANTON_SLUGS}
 _IMMOSTREET_CONFIGS = {canton: _immostreet_config(canton) for canton in _CANTON_SLUGS}
 _NEWHOME_CONFIGS = {canton: _newhome_config(canton) for canton in _CANTON_SLUGS}
 _IMMOBILIER_CH_CONFIGS = {canton: _immobilier_ch_config(canton) for canton in _CANTON_SLUGS}
@@ -615,6 +681,10 @@ SALE_SOURCE_CANTON_CONFIGS: dict[str, dict[str, SourceCantonConfig]] = {
     "comparis": _COMPARIS_CONFIGS,
     "immostreet": _IMMOSTREET_CONFIGS,
     "newhome": _NEWHOME_CONFIGS,
+    "dreamo": _DREAMO_CONFIGS,
+    "urbanhome": _URBANHOME_CONFIGS,
+    "aclado": _ACLADO_CONFIGS,
+    "acheter_louer": _ACHETER_LOUER_CONFIGS,
 }
 
 SUPPORTED_SOURCES: tuple[str, ...] = tuple(SALE_SOURCE_CANTON_CONFIGS.keys())

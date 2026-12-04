@@ -8,14 +8,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from immo_ne_collector.scrapers.aclado import AcladoCachedHtmlScraper
 from immo_ne_collector.scrapers.anibis import AnibisCachedHtmlScraper
 from immo_ne_collector.scrapers.base import BaseScraper
+from immo_ne_collector.scrapers.dreamo import DreamoCachedHtmlScraper
 from immo_ne_collector.scrapers.homegate import HomegateCachedHtmlScraper
-from immo_ne_collector.scrapers.immoscout import ImmoscoutCachedHtmlScraper
 from immo_ne_collector.scrapers.immobilier_ch import ImmobilierChCachedHtmlScraper
+from immo_ne_collector.scrapers.immoscout import ImmoscoutCachedHtmlScraper
 from immo_ne_collector.scrapers.immostreet import ImmostreetCachedHtmlScraper
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper
 from immo_ne_collector.scrapers.realadvisor import RealAdvisorCachedHtmlScraper
+from immo_ne_collector.scrapers.urbanhome import UrbanhomeCachedHtmlScraper
 from immo_ne_collector.services.anibis_filters import filter_collection_batch
 from immo_ne_collector.services.collection import collect_and_normalize
 from immo_ne_collector.services.persistence import persist_collection_batch
@@ -30,6 +33,9 @@ IMPORT_SOURCES: dict[str, str] = {
     "immobilier_ch": "Immobilier.ch",
     "realadvisor": "RealAdvisor",
     "immostreet": "Immostreet",
+    "dreamo": "Dreamo",
+    "urbanhome": "Urbanhome",
+    "aclado": "Aclado (fiche)",
 }
 CACHE_DIR = Path("data/cache/html")
 
@@ -63,6 +69,12 @@ def _scraper_for(source: str, path: Path) -> BaseScraper:
         return ImmostreetCachedHtmlScraper(html_path=path, source=name)
     if source == "realadvisor":
         return RealAdvisorCachedHtmlScraper(html_path=path, source=name)
+    if source == "dreamo":
+        return DreamoCachedHtmlScraper(html_path=path, source=name)
+    if source == "urbanhome":
+        return UrbanhomeCachedHtmlScraper(html_path=path, source=name)
+    if source == "aclado":
+        return AcladoCachedHtmlScraper(html_path=path, source=name)
     return LookmoveCachedHtmlScraper(html_path=path, source=name)
 
 

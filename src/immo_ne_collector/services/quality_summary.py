@@ -84,6 +84,14 @@ def infer_sources_from_urls(raw_urls: str) -> set[str]:
             labels.add("immostreet")
         elif "newhome.ch" in netloc:
             labels.add("newhome")
+        elif "dreamo.ch" in netloc:
+            labels.add("dreamo")
+        elif "urbanhome.ch" in netloc:
+            labels.add("urbanhome")
+        elif "aclado.ch" in netloc:
+            labels.add("aclado")
+        elif "acheter-louer.ch" in netloc:
+            labels.add("acheter_louer")
     if not labels:
         labels.add("unknown")
     return labels

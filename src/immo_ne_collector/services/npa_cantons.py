@@ -53,4 +53,26 @@ def canton_for_postal_code(postal_code: str | None, city: str | None = None) -> 
     return cantons.pop() if len(cantons) == 1 else None
 
 
-__all__ = ["DOMINANT_SHARE", "canton_for_postal_code", "normalize_locality"]
+def romandy_cantons_for_locality_prefix(text: str | None) -> set[str]:
+    """Cantons romands de la localité qui **commence** ``text`` (le plus long nom connu).
+
+    Sert à pré-filtrer une annonce dont seule la localité est connue, suivie d'autres mots :
+    « la-chaux-de-fonds-rue-du-parc » → {"NE"}, « berg-andhauserstrasse » → set() (Berg est en
+    Thurgovie). Pré-filtre seulement : le canton définitif vient du NPA de la fiche.
+    """
+    from immo_ne_collector.services.npa_cantons_data import ROMANDY_LOCALITIES
+
+    words = normalize_locality(text).split()
+    for size in range(min(len(words), 6), 0, -1):
+        cantons = ROMANDY_LOCALITIES.get(" ".join(words[:size]))
+        if cantons:
+            return set(cantons.split(","))
+    return set()
+
+
+__all__ = [
+    "DOMINANT_SHARE",
+    "canton_for_postal_code",
+    "normalize_locality",
+    "romandy_cantons_for_locality_prefix",
+]

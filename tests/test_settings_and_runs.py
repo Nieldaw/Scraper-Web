@@ -152,10 +152,12 @@ async def test_settings_form_renders(client, monkeypatch):
     assert 'name="sources" value="realadvisor" checked' in r.text
     form = r.text.split('action="/settings"')[1].split("</form>")[0]
     assert 'name="sources" value="immostreet" checked' in r.text
-    # Immobilier.ch et Newhome (anti-bot) sont grisées, avec leur raison affichée.
-    assert form.count("disabled>") == 2
+    # Immobilier.ch, Newhome et Acheter-Louer (anti-bot) sont grisées, avec leur raison.
+    assert form.count("disabled>") == 3
     assert "Immobilier.ch" in form and "AWS WAF" in form
-    assert "Newhome" in form and "Cloudflare" in form
+    assert "Newhome" in form and "Cloudflare" in form and "Acheter-Louer" in form
+    for source in ("dreamo", "urbanhome", "aclado"):  # Lot 2, natifs
+        assert f'name="sources" value="{source}" checked' in r.text
     # Comparis : activable via Apify (en test).
     assert 'name="sources" value="comparis" checked' in r.text
 

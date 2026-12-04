@@ -8,6 +8,8 @@ Chaque ligne du CSV donne une localité, son NPA, sa commune, son canton et la p
 du NPA qui s'y trouvent (``Adressenanteil``). Le script en tire :
 - ``NPA_CANTONS`` : NPA → canton quand un canton regroupe au moins ``DOMINANT_SHARE`` des
   adresses du NPA (presque tous les cas) ;
+- ``ROMANDY_LOCALITIES`` : localité ou commune romande normalisée → cantons (« FR » ou « FR,VD »),
+  pour pré-filtrer des annonces dont seule la localité est connue (URL du sitemap Aclado) ;
 - ``SHARED_NPA_LOCALITIES`` : pour les NPA partagés (ex. 1290 Versoix GE / Chavannes-des-Bois VD),
   localité ou commune normalisée → canton, pour trancher avec le nom de la localité de l'annonce.
 
@@ -73,11 +75,17 @@ def _dominant(per_canton: dict[str, float]) -> str | None:
     return None
 
 
-def build_tables(csv_text: str) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+ROMANDY = ("GE", "VD", "NE", "JU", "FR", "VS")
+
+
+def build_tables(
+    csv_text: str,
+) -> tuple[dict[str, str], dict[str, dict[str, str]], dict[str, str]]:
     rows = list(csv.DictReader(io.StringIO(csv_text), delimiter=";"))
     if not rows or "PLZ4" not in rows[0] or "Kantonskürzel" not in rows[0]:
         raise ValueError("Format inattendu : colonnes PLZ4 / Kantonskürzel absentes.")
     shares: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    romandy_names: dict[str, set[str]] = defaultdict(set)
     names: dict[str, dict[str, dict[str, float]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(float))
     )
@@ -91,6 +99,8 @@ def build_tables(csv_text: str) -> tuple[dict[str, str], dict[str, dict[str, str
         for name in {normalize_locality(row.get(f)) for f in ("Ortschaftsname", "Gemeindename")}:
             if name:
                 names[npa][name][canton] += share
+                if canton in ROMANDY:
+                    romandy_names[name].add(canton)
 
     npa_cantons: dict[str, str] = {}
     shared: dict[str, dict[str, str]] = {}
@@ -104,10 +114,13 @@ def build_tables(csv_text: str) -> tuple[dict[str, str], dict[str, dict[str, str
             for name, per_name in sorted(names[npa].items())
             if (dominant := _dominant(per_name)) is not None
         }
-    return dict(sorted(npa_cantons.items())), dict(sorted(shared.items()))
+    localities = {name: ",".join(sorted(c)) for name, c in sorted(romandy_names.items())}
+    return dict(sorted(npa_cantons.items())), dict(sorted(shared.items())), localities
 
 
-def render(npa_cantons: dict[str, str], shared: dict[str, dict[str, str]]) -> str:
+def render(
+    npa_cantons: dict[str, str], shared: dict[str, dict[str, str]], localities: dict[str, str]
+) -> str:
     by_canton: dict[str, list[str]] = defaultdict(list)
     for npa, canton in npa_cantons.items():
         by_canton[canton].append(npa)
@@ -138,11 +151,13 @@ def render(npa_cantons: dict[str, str], shared: dict[str, dict[str, str]]) -> st
         "",
         "SHARED_NPA_LOCALITIES: dict[str, dict[str, str]] = {",
     ]
-    for npa, localities in shared.items():
+    for npa, by_name in shared.items():
         lines.append(f'    "{npa}": {{')
-        for name, canton in localities.items():
+        for name, canton in by_name.items():
             lines.append(f'        "{name}": "{canton}",')
         lines.append("    },")
+    lines += ["}", "", "ROMANDY_LOCALITIES: dict[str, str] = {"]
+    lines += [f'    "{name}": "{cantons}",' for name, cantons in localities.items()]
     lines += ["}", "# fmt: on", ""]
     return "\n".join(lines)
 
@@ -154,9 +169,12 @@ def main(argv: list[str] | None = None) -> int:
     csv_text = (
         args.csv.read_text(encoding="utf-8-sig") if args.csv else _download_csv()
     )
-    npa_cantons, shared = build_tables(csv_text)
-    OUTPUT.write_text(render(npa_cantons, shared), encoding="utf-8")
-    print(f"{OUTPUT.relative_to(ROOT)} : {len(npa_cantons)} NPA, {len(shared)} NPA partagés.")
+    npa_cantons, shared, localities = build_tables(csv_text)
+    OUTPUT.write_text(render(npa_cantons, shared, localities), encoding="utf-8")
+    print(
+        f"{OUTPUT.relative_to(ROOT)} : {len(npa_cantons)} NPA, {len(shared)} NPA partagés, "
+        f"{len(localities)} localités romandes."
+    )
     return 0
 
 

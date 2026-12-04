@@ -1,4 +1,5 @@
 import asyncio
+import random
 from dataclasses import dataclass
 from time import monotonic
 from typing import Awaitable, Callable, TypeVar
@@ -42,19 +43,33 @@ class SafetyConfig:
 
 
 class RateLimiter:
-    def __init__(self, min_interval_seconds: float = 0.0) -> None:
+    """Intervalle minimal entre deux appels.
+
+    ``jitter`` (ex. 0.75) rend l'intervalle aléatoire, entre 1× et (1 + jitter)× le minimum,
+    pour ne pas solliciter un site à rythme fixe ; il ne descend jamais sous le minimum.
+    """
+
+    def __init__(self, min_interval_seconds: float = 0.0, *, jitter: float = 0.0) -> None:
         if min_interval_seconds < 0:
             raise ValueError("min_interval_seconds must be >= 0")
+        if jitter < 0:
+            raise ValueError("jitter must be >= 0")
         self.min_interval_seconds = min_interval_seconds
+        self.jitter = jitter
         self._last_call_at = 0.0
         self._lock = asyncio.Lock()
+
+    def _interval(self) -> float:
+        if not self.jitter:
+            return self.min_interval_seconds
+        return self.min_interval_seconds * random.uniform(1.0, 1.0 + self.jitter)
 
     async def wait(self) -> None:
         if self.min_interval_seconds == 0:
             return
         async with self._lock:
             now = monotonic()
-            sleep_for = self.min_interval_seconds - (now - self._last_call_at)
+            sleep_for = self._interval() - (now - self._last_call_at)
             if sleep_for > 0:
                 await asyncio.sleep(sleep_for)
                 now = monotonic()

@@ -15,6 +15,10 @@ SOURCE_LABELS = {
     "comparis": "Comparis",
     "immostreet": "Immostreet",
     "newhome": "Newhome",
+    "dreamo": "Dreamo",
+    "urbanhome": "Urbanhome",
+    "aclado": "Aclado",
+    "acheter_louer": "Acheter-Louer",
 }
 
 _BLOCK_HINT = (

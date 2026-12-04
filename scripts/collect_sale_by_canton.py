@@ -41,6 +41,24 @@ from immo_ne_collector.scrapers.immostreet import (
     ImmostreetParseError,
 )
 from immo_ne_collector.scrapers.immostreet import count_cards as immostreet_count_cards
+from immo_ne_collector.scrapers.aclado import (
+    MAX_DETAILS_PER_CANTON as ACLADO_MAX_DETAILS,
+    AcladoCachedHtmlScraper,
+    AcladoParseError,
+    sale_urls_for_canton as aclado_sale_urls_for_canton,
+)
+from immo_ne_collector.scrapers.dreamo import PAGE_SIZE as DREAMO_PAGE_SIZE
+from immo_ne_collector.scrapers.dreamo import (
+    DreamoCachedHtmlScraper,
+    DreamoParseError,
+)
+from immo_ne_collector.scrapers.dreamo import count_cards as dreamo_count_cards
+from immo_ne_collector.scrapers.urbanhome import PAGE_SIZE as URBANHOME_PAGE_SIZE
+from immo_ne_collector.scrapers.urbanhome import (
+    UrbanhomeCachedHtmlScraper,
+    UrbanhomeParseError,
+)
+from immo_ne_collector.scrapers.urbanhome import count_cards as urbanhome_count_cards
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper, LookmoveParseError
 from immo_ne_collector.scrapers.polite_fetch import (
     AntiBotChallengeError,
@@ -75,10 +93,12 @@ from immo_ne_collector.services.source_config import (
 
 MAX_ALLOWED_PAGES = 10
 # Sources natives v5 : fetch « poli » (robots.txt vérifié, UA honnête, arrêt sur anti-bot).
-POLITE_SOURCES = ("realadvisor", "immobilier_ch", "immostreet")
+POLITE_SOURCES = ("realadvisor", "immobilier_ch", "immostreet", "dreamo", "urbanhome", "aclado")
 # Un limiteur par source, partagé entre cantons et chemins (sinon les URLs d'un même site
 # s'enchaîneraient sans pause : _run_canton n'attend pas entre deux URLs).
 _POLITE_LIMITERS: dict[str, RateLimiter] = {}
+# Sitemap Aclado (≈ 8 Mo) lu une seule fois par collecte, puis réutilisé pour chaque canton.
+_SITEMAP_PATHS: dict[str, Path] = {}
 
 
 class SourceSummary(NamedTuple):
@@ -133,6 +153,11 @@ def _build_polite_page_urls(source: str, base_url: str, max_pages: int) -> list[
     if source == "immostreet":
         return [base_url] + [
             _set_query_param(base_url, key="pageNum", value=str(page))
+            for page in range(2, max_pages + 1)
+        ]
+    if source in {"dreamo", "urbanhome"}:
+        return [base_url] + [
+            _set_query_param(base_url, key="page", value=str(page))
             for page in range(2, max_pages + 1)
         ]
     # RealAdvisor : « ?page= » est interdit par robots.txt → 1 page par chemin configuré.
@@ -226,8 +251,8 @@ def _build_parser() -> argparse.ArgumentParser:
         default="anibis,lookmove",
         help=(
             "Liste de sources séparées par des virgules "
-            "(anibis,lookmove,realadvisor,immostreet,immobilier_ch,homegate,immoscout,comparis,"
-            "newhome)."
+            "(anibis,lookmove,realadvisor,immostreet,dreamo,urbanhome,aclado,immobilier_ch,homegate,"
+            "immoscout,comparis,newhome,acheter_louer)."
         ),
     )
     parser.add_argument("--max-pages", type=int, default=1, help="Nombre maximum de pages (défaut: 1).")
@@ -313,6 +338,7 @@ async def _fetch_pages_for_source(
     delay_seconds: float,
     use_cache: bool,
     cache_max_age_hours: int,
+    canton: str | None = None,
 ) -> tuple[list[Path], int, int, list[str], str, int | None, str | None]:
     cache_dir = ROOT / "data" / "cache" / "html"
     safety = _build_fetch_safety(timeout, retries)
@@ -331,6 +357,7 @@ async def _fetch_pages_for_source(
             delay_seconds=delay_seconds,
             use_cache=use_cache,
             cache_max_age_hours=cache_max_age_hours,
+            canton=canton,
         )
 
     if source == "anibis":
@@ -525,6 +552,66 @@ async def _fetch_pages_for_source(
     return cache_paths, fetched_pages, loaded_from_cache_pages, notes, source_status, stopped_at_page, stopped_reason
 
 
+class _PoliteStop(Exception):
+    """Arrêt propre d'une source polie (robots.txt, anti-bot, HTTP, timeout)."""
+
+    def __init__(self, reason: str, note: str) -> None:
+        super().__init__(note)
+        self.reason = reason
+        self.note = note
+
+
+async def _fetch_polite_one(
+    *,
+    source: str,
+    url: str,
+    label: str,
+    safety: SafetyConfig,
+    cache_dir: Path,
+    limiter: RateLimiter,
+    use_cache: bool,
+    cache_max_age_hours: int,
+) -> tuple[Path, bool]:
+    """(fichier, lu depuis le cache) ; ``_PoliteStop`` si la source doit s'arrêter."""
+    cached = (
+        _find_fresh_cache_for_url(cache_dir, url, max_age_hours=cache_max_age_hours)
+        if use_cache
+        else None
+    )
+    if cached is not None:
+        print(f"[{source}] {label}: loaded from cache path={cached}")
+        return cached, True
+    try:
+        result = await fetch_polite_to_cache(
+            url=url,
+            source=f"{source}_sale",
+            cache_dir=cache_dir,
+            safety=safety,
+            rate_limiter=limiter,
+        )
+    except RobotsDisallowedError as exc:
+        raise _PoliteStop(
+            "ROBOTS_DISALLOWED", f"[{source}] {url} interdite par robots.txt : non lue."
+        ) from exc
+    except AntiBotChallengeError as exc:
+        raise _PoliteStop(
+            "ANTI_BOT_CHALLENGE",
+            f"[{source}] protection anti-bot {exc.provider} (HTTP {exc.status_code}) "
+            f"({label}) : arrêt, pas de contournement.",
+        ) from exc
+    except ScraperHTTPError as exc:
+        raise _PoliteStop(
+            f"HTTP_{exc.status_code}", f"[{source}] HTTP {exc.status_code} ({label}) : arrêt."
+        ) from exc
+    except ScraperTimeoutError as exc:
+        raise _PoliteStop("TIMEOUT", f"[{source}] TIMEOUT ({label}) : arrêt.") from exc
+    print(
+        f"[{source}] {label}: HTTP status={result.status_code} size={result.size_bytes} "
+        f"path={result.file_path}"
+    )
+    return result.file_path, False
+
+
 async def _fetch_polite_pages(
     *,
     source: str,
@@ -535,71 +622,71 @@ async def _fetch_polite_pages(
     delay_seconds: float,
     use_cache: bool,
     cache_max_age_hours: int,
+    canton: str | None = None,
 ) -> tuple[list[Path], int, int, list[str], str, int | None, str | None]:
-    """Pages RealAdvisor / Immobilier.ch.
+    """Pages des sources natives v5 (RealAdvisor, Immobilier.ch, Immostreet, Dreamo,
+    Urbanhome, Aclado).
 
-    Arrêt propre (WARNING) sur robots.txt, anti-bot ou blocage.
+    Arrêt propre (WARNING) sur robots.txt, anti-bot ou blocage. Aclado : ``base_url`` est le
+    sitemap ; les « pages » renvoyées sont les fiches à vendre du canton (plafonnées).
     """
-    limiter = _POLITE_LIMITERS.setdefault(source, RateLimiter(max(delay_seconds, 1.0)))
-    page_urls = _build_polite_page_urls(source, base_url, max_pages)
+    # Délai aléatoire entre 1× et 1,75× --delay-seconds (1 s au minimum) entre deux requêtes.
+    limiter = _POLITE_LIMITERS.setdefault(
+        source, RateLimiter(max(delay_seconds, 1.0), jitter=0.75)
+    )
+    fetch = {
+        "source": source, "safety": safety, "cache_dir": cache_dir, "limiter": limiter,
+        "use_cache": use_cache, "cache_max_age_hours": cache_max_age_hours,
+    }  # fmt: skip
     notes: list[str] = []
-    if source == "realadvisor" and max_pages > 1:
-        notes.append(
-            "[realadvisor] 1 page par chemin : la pagination ?page= est interdite par robots.txt."
-        )
     cache_paths: list[Path] = []
     fetched = from_cache = 0
     status, stopped_at, reason = "PASS", None, None
 
-    for index, page_url in enumerate(page_urls, start=1):
-        cached = (
-            _find_fresh_cache_for_url(cache_dir, page_url, max_age_hours=cache_max_age_hours)
-            if use_cache
-            else None
-        )
-        if cached is not None:
-            path = cached
-            from_cache += 1
-            print(f"[{source}] Page {index}: loaded from cache path={cached}")
-        else:
+    if source == "aclado":
+        sitemap = _SITEMAP_PATHS.get(base_url)
+        if sitemap is None or not sitemap.exists():
             try:
-                result = await fetch_polite_to_cache(
-                    url=page_url,
-                    source=f"{source}_sale",
-                    cache_dir=cache_dir,
-                    safety=safety,
-                    rate_limiter=limiter,
-                )
-            except RobotsDisallowedError:
-                status, stopped_at, reason = "WARNING", index, "ROBOTS_DISALLOWED"
-                notes.append(f"[{source}] {page_url} interdite par robots.txt : non lue.")
-                break
-            except AntiBotChallengeError as exc:
-                status, stopped_at, reason = "WARNING", index, "ANTI_BOT_CHALLENGE"
-                notes.append(
-                    f"[{source}] protection anti-bot {exc.provider} (HTTP {exc.status_code}) à la "
-                    f"page {index} : arrêt, pas de contournement."
-                )
-                break
-            except ScraperHTTPError as exc:
-                status, stopped_at, reason = "WARNING", index, f"HTTP_{exc.status_code}"
-                notes.append(f"[{source}] HTTP {exc.status_code} à la page {index} : arrêt.")
-                break
-            except ScraperTimeoutError:
-                status, stopped_at, reason = "WARNING", index, "TIMEOUT"
-                notes.append(f"[{source}] TIMEOUT à la page {index} : arrêt.")
-                break
-            path = result.file_path
-            fetched += 1
-            print(
-                f"[{source}] Page {index}: "
-                f"HTTP status={result.status_code} size={result.size_bytes} path={path}"
+                sitemap, cached = await _fetch_polite_one(url=base_url, label="sitemap", **fetch)
+            except _PoliteStop as stop:
+                return [], 0, 0, [stop.note], "WARNING", 1, stop.reason
+            _SITEMAP_PATHS[base_url] = sitemap
+            fetched, from_cache = (0, 1) if cached else (1, 0)
+        else:
+            from_cache = 1
+        page_urls = aclado_sale_urls_for_canton(
+            sitemap.read_text(encoding="utf-8", errors="replace"), canton or ""
+        )
+        notes.append(
+            f"[aclado] {len(page_urls)} fiche(s) à vendre dans le canton {canton} "
+            f"(plafond {ACLADO_MAX_DETAILS})."
+        )
+        labels = [f"Fiche {i}" for i in range(1, len(page_urls) + 1)]
+    else:
+        page_urls = _build_polite_page_urls(source, base_url, max_pages)
+        labels = [f"Page {i}" for i in range(1, len(page_urls) + 1)]
+        if source == "realadvisor" and max_pages > 1:
+            notes.append(
+                "[realadvisor] 1 page par chemin : la pagination ?page= est interdite par "
+                "robots.txt."
             )
+
+    last_page_rules = {
+        "immobilier_ch": (count_cards, IMMOBILIER_CH_PAGE_SIZE),
+        "immostreet": (immostreet_count_cards, IMMOSTREET_PAGE_SIZE),
+        "dreamo": (dreamo_count_cards, DREAMO_PAGE_SIZE),
+        "urbanhome": (urbanhome_count_cards, URBANHOME_PAGE_SIZE),
+    }
+    for index, (page_url, label) in enumerate(zip(page_urls, labels, strict=True), start=1):
+        try:
+            path, cached = await _fetch_polite_one(url=page_url, label=label, **fetch)
+        except _PoliteStop as stop:
+            status, stopped_at, reason = "WARNING", index, stop.reason
+            notes.append(stop.note)
+            break
+        from_cache += int(cached)
+        fetched += int(not cached)
         cache_paths.append(path)
-        last_page_rules = {
-            "immobilier_ch": (count_cards, IMMOBILIER_CH_PAGE_SIZE),
-            "immostreet": (immostreet_count_cards, IMMOSTREET_PAGE_SIZE),
-        }
         if source in last_page_rules and index < len(page_urls):
             counter, page_size = last_page_rules[source]
             if counter(path.read_text(encoding="utf-8", errors="replace")) < page_size:
@@ -633,6 +720,7 @@ async def _collect_source(
         delay_seconds=delay_seconds,
         use_cache=use_cache,
         cache_max_age_hours=cache_max_age_hours,
+        canton=canton,
     )
 
     scraper_cls_by_source = {
@@ -643,6 +731,9 @@ async def _collect_source(
         "realadvisor": RealAdvisorCachedHtmlScraper,
         "immobilier_ch": ImmobilierChCachedHtmlScraper,
         "immostreet": ImmostreetCachedHtmlScraper,
+        "dreamo": DreamoCachedHtmlScraper,
+        "urbanhome": UrbanhomeCachedHtmlScraper,
+        "aclado": AcladoCachedHtmlScraper,
     }
     parse_error_cls_by_source = {
         "anibis": AnibisParseError,
@@ -652,6 +743,9 @@ async def _collect_source(
         "realadvisor": RealAdvisorParseError,
         "immobilier_ch": ImmobilierChParseError,
         "immostreet": ImmostreetParseError,
+        "dreamo": DreamoParseError,
+        "urbanhome": UrbanhomeParseError,
+        "aclado": AcladoParseError,
     }
     scraper_cls = scraper_cls_by_source[source]
     parse_error_cls = parse_error_cls_by_source[source]
@@ -913,7 +1007,7 @@ async def _run_canton(
                 else "IMMOSCOUT_DISABLED_VALIDATION_REQUIRED"
                 if source == "immoscout"
                 else "ANTI_BOT_SOURCE_DISABLED"
-                if source in {"comparis", "newhome"}
+                if source in {"comparis", "newhome", "acheter_louer"}
                 else "SOURCE_DISABLED"
             )
             if not source_urls:
