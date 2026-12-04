@@ -174,3 +174,62 @@ async def test_ancienne_url_chat_ouvre_le_panneau():
     async with _client() as http:
         r = await http.get("/chat", follow_redirects=False)
     assert r.status_code == 307 and r.headers["location"] == "/#chat"
+
+
+# --- erreurs de l'API Anthropic : code exact dans les journaux ------------------------------
+
+
+async def test_erreur_credit_journalisee_avec_code_http(monkeypatch, caplog):
+    import logging
+
+    import anthropic
+
+    body = {
+        "type": "error",
+        "error": {"type": "invalid_request_error", "message": "Your credit balance is too low"},
+    }
+
+    async def create(**kwargs):
+        raise anthropic.BadRequestError(
+            "credit",
+            response=httpx.Response(
+                400, request=httpx.Request("POST", "http://x"), headers={"request-id": "req_42"}
+            ),
+            body=body,
+        )
+
+    monkeypatch.setattr(chat, "get_api_key", lambda: "sk-test")
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda api_key: NS(messages=NS(create=create)))
+    with caplog.at_level(logging.ERROR, logger=chat.logger.name):
+        out = await chat.answer_question("Combien de biens ?")
+    assert out.error and "crédit" in out.answer
+    log = caplog.text
+    assert "HTTP 400" in log and "invalid_request_error" in log and "credit balance" in log
+    assert "req_42" in log and "sk-test" not in log
+
+
+async def test_erreur_reseau_journalisee_sans_code_http(monkeypatch, caplog):
+    import logging
+
+    import anthropic
+
+    async def create(**kwargs):
+        raise anthropic.APIConnectionError(request=httpx.Request("POST", "http://x"))
+
+    monkeypatch.setattr(chat, "get_api_key", lambda: "sk-test")
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda api_key: NS(messages=NS(create=create)))
+    with caplog.at_level(logging.ERROR, logger=chat.logger.name):
+        out = await chat.answer_question("Bonjour")
+    assert out.error and "n'a pas répondu correctement" in out.answer
+    assert "APIConnectionError (pas de réponse HTTP)" in caplog.text
+
+
+def test_modele_du_chat_lu_depuis_la_config():
+    from immo_ne_collector.config import DEFAULT_ANTHROPIC_MODEL, Settings, chat_model_name
+
+    base = {"_env_file": None}
+    assert chat_model_name(Settings(**base, chat_model=None, anthropic_model="")) == (
+        DEFAULT_ANTHROPIC_MODEL
+    )
+    assert chat_model_name(Settings(**base, anthropic_model="m-anthropic")) == "m-anthropic"
+    assert chat_model_name(Settings(**base, chat_model="m-chat", anthropic_model="x")) == "m-chat"

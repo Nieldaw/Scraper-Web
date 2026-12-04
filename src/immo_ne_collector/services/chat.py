@@ -11,10 +11,10 @@ Sans ``ANTHROPIC_API_KEY``, une réponse simulée (``mock``) est renvoyée.
 """
 
 import logging
-import os
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from immo_ne_collector.config import chat_model_name
 from immo_ne_collector.db import engine
 from immo_ne_collector.services.chat_sql import (
     MAX_ROWS,
@@ -24,7 +24,7 @@ from immo_ne_collector.services.chat_sql import (
     run_select,
     validate_select,
 )
-from immo_ne_collector.services.email_generation import DEFAULT_MODEL, get_api_key
+from immo_ne_collector.services.email_generation import get_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -182,23 +182,55 @@ async def ask_claude(client, question: str, model: str) -> ChatAnswer:
     )
 
 
+def _api_error_details(exc) -> str:
+    """Résumé d'une erreur de l'API Anthropic pour les journaux (jamais la clé).
+
+    Ex. « HTTP 400 BadRequestError invalid_request_error : Your credit balance is too low…
+    (request_id=req_…) ». Les erreurs réseau n'ont pas de code HTTP : type + cause.
+    """
+    status = getattr(exc, "status_code", None)
+    if status is None:  # APIConnectionError / APITimeoutError : pas de réponse HTTP
+        cause = exc.__cause__ or exc.__context__
+        return f"{type(exc).__name__} (pas de réponse HTTP) : {exc}" + (
+            f" — cause : {type(cause).__name__}: {cause}" if cause else ""
+        )
+    body = getattr(exc, "body", None)
+    error = body.get("error", {}) if isinstance(body, dict) else {}
+    kind = error.get("type") or "?"
+    message = error.get("message") or str(exc)
+    request_id = getattr(exc, "request_id", None) or "?"
+    return f"HTTP {status} {type(exc).__name__} {kind} : {message} (request_id={request_id})"
+
+
+def _is_credit_error(exc) -> bool:
+    body = getattr(exc, "body", None)
+    error = body.get("error", {}) if isinstance(body, dict) else {}
+    return "credit balance" in str(error.get("message", "")).lower()
+
+
 async def answer_question(question: str) -> ChatAnswer:
     key = get_api_key()
     if not key:
         return mock_answer(question, "ANTHROPIC_API_KEY est absente du fichier .env")
     import anthropic
 
-    model = os.environ.get("CHAT_MODEL") or os.environ.get("ANTHROPIC_MODEL") or DEFAULT_MODEL
+    model = chat_model_name()
     client = anthropic.AsyncAnthropic(api_key=key)
     try:
         return await ask_claude(client, question, model)
-    except anthropic.AuthenticationError:
-        logger.warning("Chat : clé ANTHROPIC_API_KEY refusée, mode démo")
+    except anthropic.AuthenticationError as exc:
+        logger.error("Chat : clé ANTHROPIC_API_KEY refusée (démo) — %s", _api_error_details(exc))
         return mock_answer(question, "la clé ANTHROPIC_API_KEY est refusée par Anthropic")
-    except anthropic.RateLimitError:
+    except anthropic.RateLimitError as exc:
+        logger.error("Chat : limite d'utilisation atteinte — %s", _api_error_details(exc))
         return _error("Limite d'utilisation de l'API Anthropic atteinte : réessayez plus tard.")
     except anthropic.APIError as exc:
-        logger.warning("Chat : erreur API Anthropic : %s", exc)
+        logger.error("Chat : erreur API Anthropic (modèle %s) — %s", model, _api_error_details(exc))
+        if _is_credit_error(exc):
+            return _error(
+                "Le compte Anthropic n'a plus de crédit : rechargez-le dans la console Anthropic "
+                "(Plans & Billing), puis réessayez."
+            )
         return _error("L'API Anthropic n'a pas répondu correctement. Réessayez dans un instant.")
     except Exception:
         logger.exception("Chat : erreur inattendue")

@@ -16,7 +16,6 @@ donnée du registre foncier.
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -25,13 +24,13 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from immo_ne_collector.config import get_settings
+from immo_ne_collector.config import DEFAULT_ANTHROPIC_MODEL, anthropic_api_key, get_settings
 from immo_ne_collector.models import EmailDraft, Property, PropertyStatus
 from immo_ne_collector.services.property_history import extract_agency_name
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = DEFAULT_ANTHROPIC_MODEL  # défini dans config.py
 MAX_DESCRIPTION_CHARS = 2000
 MAX_OUTPUT_TOKENS = 2000
 
@@ -193,8 +192,8 @@ async def save_draft(session: AsyncSession, prop: Property, text: str) -> EmailD
 
 
 def get_api_key() -> str | None:
-    """Clé API depuis ``ANTHROPIC_API_KEY`` (environnement ou ``.env``)."""
-    return os.environ.get("ANTHROPIC_API_KEY") or get_settings().anthropic_api_key
+    """Clé API depuis ``ANTHROPIC_API_KEY`` (environnement ou ``.env``, via config.py)."""
+    return anthropic_api_key()
 
 
 async def generate_draft_for_property(property_id: UUID) -> bool:
@@ -212,11 +211,12 @@ async def generate_draft_for_property(property_id: UUID) -> bool:
     try:
         import anthropic
 
+        settings = get_settings()
         generator = EmailGenerator(
             client=anthropic.AsyncAnthropic(api_key=key),
-            model=os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL),
-            sender_name=os.environ.get("EMAIL_SENDER_NAME") or None,
-            sender_agency=os.environ.get("EMAIL_SENDER_AGENCY") or None,
+            model=settings.anthropic_model or DEFAULT_MODEL,
+            sender_name=settings.email_sender_name or None,
+            sender_agency=settings.email_sender_agency or None,
         )
         async with AsyncSessionLocal() as session:
             prop = (

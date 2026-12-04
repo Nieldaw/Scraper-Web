@@ -2,6 +2,9 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Modèle Claude par défaut (brouillons d'e-mails et chat) si ANTHROPIC_MODEL n'est pas défini.
+DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -19,8 +22,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Coordonnées via geo.admin.ch (code postal uniquement). Désactivé dans les tests.
     geocoding_enabled: bool = True
-    # Clé de l'API Anthropic (génération des brouillons d'e-mails) ; lue aussi depuis l'environnement.
-    anthropic_api_key: str | None = None
+    # API Anthropic (brouillons d'e-mails et chat) : seul endroit où ces variables sont lues.
+    anthropic_api_key: str | None = None  # ANTHROPIC_API_KEY
+    anthropic_model: str = DEFAULT_ANTHROPIC_MODEL  # ANTHROPIC_MODEL
+    chat_model: str | None = None  # CHAT_MODEL : modèle du chat ; vide = ANTHROPIC_MODEL
+    email_sender_name: str | None = None  # EMAIL_SENDER_NAME : signature des brouillons
+    email_sender_agency: str | None = None  # EMAIL_SENDER_AGENCY
 
     # Envoi des e-mails validés depuis /prospection (bouton « Envoyer »). Sans SMTP_HOST ni
     # SMTP_FROM, le bouton est désactivé et seul « Marquer comme envoyé » reste disponible.
@@ -61,6 +68,19 @@ def get_settings() -> Settings:
 
 
 DEFAULT_APP_NAME = "Immo Collector"
+
+
+def anthropic_api_key(settings: Settings | None = None) -> str | None:
+    """Clé ANTHROPIC_API_KEY (environnement ou .env) ; ``None`` si absente ou vide."""
+    return ((settings or get_settings()).anthropic_api_key or "").strip() or None
+
+
+def chat_model_name(settings: Settings | None = None) -> str:
+    """Modèle du chat : CHAT_MODEL, sinon ANTHROPIC_MODEL, sinon le modèle par défaut."""
+    settings = settings or get_settings()
+    return (settings.chat_model or "").strip() or (
+        (settings.anthropic_model or "").strip() or DEFAULT_ANTHROPIC_MODEL
+    )
 
 
 def display_name(settings: Settings | None = None) -> str:
