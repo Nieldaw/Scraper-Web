@@ -181,3 +181,73 @@ async def test_script_records_cost_per_platform(monkeypatch):
     assert calls["actor"] == "memo23/comparis-ch-scraper"
     assert calls["input"]["enrichEmails"] is False
     assert recorded == [("memo23/comparis-ch-scraper", "comparis", 1)]
+
+
+def _comparis_item(**ad_overrides):
+    """Structure réelle de memo23/comparis-ch-scraper (état de la page détail), réduite."""
+    ad = {
+        "AdId": 38485250,
+        "DealType": 20,
+        "Title": "Villa individuelle de 7 pièces, rénovée",
+        "NumRooms": 7,
+        "Area": 170,
+        "Price": 0,
+        "PriceText": "auf Anfrage",
+        "PropertyTypeText": "Haus",
+        "AddressSegments": {
+            "PostalCode": "2074", "City": "Canton de Neuchâtel, Epagnier",
+            "Street": "", "StreetNumber": "",
+        },
+        "ImageUrls": ["https://mapl-assets.b-cdn.net/immobilien/images/x.jpg"],
+        "SharingUrl": "https://www.comparis.ch/immobilien/marktplatz/details/show/38485250",
+        "Remarks": "Erigée sur une parcelle \r<br />de 800 m².",
+        "PartnerName": "Properstar",
+        "Services": [{"Url": "/immobilien/umzug/default"}],
+        **ad_overrides,
+    }  # fmt: skip
+    return {
+        "ad": ad,
+        "basicInfo": {"AdId": ad["AdId"], "Title": ad["Title"]},
+        "targetingInformation": {"immoZipCode": "2074", "immoBuyRent": "buy",
+                                 "immoType": "singlefamilyhouse"},
+        "contactInformation": {"VendorInformation": {
+            "Name": "Agence Test", "Street": "Rue de l'Agence 1", "ZipAndCity": "2000 Neuchâtel",
+            "Phone": "+41-320000000",
+        }},
+        "_nextI18Next": {"initialI18nStore": {"de": {"common": {"x": "y" * 1000}}}},
+    }  # fmt: skip
+
+
+def test_comparis_nested_item_has_url_and_fields():
+    raw = apify_import.apify_item_to_raw_listing(_comparis_item(), source="comparis_apify")
+    assert raw is not None  # auparavant : « sans_url »
+    assert raw.url == "https://www.comparis.ch/immobilien/marktplatz/details/show/38485250"
+    assert raw.source_listing_id == "38485250"
+    assert raw.raw_data["transaction_type"] == "sale"  # DealType 20, sans assume_sale
+    assert (raw.property_type, raw.rooms_raw, raw.living_area_raw) == ("maison", "7", "170")
+    assert (raw.city_raw, raw.postal_code_raw) == ("Epagnier", "2074")
+    assert raw.price_raw is None and raw.raw_data["price_on_request"] is True
+    assert raw.address_raw is None  # jamais l'adresse de l'agence (règle SITN)
+    assert raw.raw_data["agency_name"] == "Agence Test"
+    assert raw.description_raw == "Erigée sur une parcelle\nde 800 m²."
+    stored = json.dumps(raw.raw_data)
+    assert "_nextI18Next" not in stored and "+41-320000000" not in stored
+    assert "Rue de l'Agence" not in stored
+
+
+def test_comparis_item_without_sharing_url_and_rent():
+    item = _comparis_item(SharingUrl=None, DealType=10, Price=1800, Street="Rue du Lac")
+    item["ad"]["AddressSegments"]["Street"] = "Rue du Lac"
+    item["ad"]["AddressSegments"]["StreetNumber"] = "3"
+    raw = apify_import.apify_item_to_raw_listing(item, source="comparis_apify", assume_sale=True)
+    assert raw.url.endswith("/details/show/38485250")
+    assert raw.raw_data["transaction_type"] == "rent"  # une location explicite reste rejetée
+    assert raw.address_raw == "Rue du Lac 3" and raw.price_raw == "1800"
+
+
+def test_comparis_batch_counts_no_missing_url():
+    items = [_comparis_item(), _comparis_item(AdId=2, Price=650000)]
+    _batch, report = apify_import.build_apify_batch(
+        items, canton="NE", source="comparis_apify", assume_sale=True
+    )
+    assert (report.received, report.without_url, report.kept) == (2, 0, 2)

@@ -27,6 +27,7 @@ from immo_ne_collector.services.anibis_filters import (
     filter_collection_batch,
 )
 from immo_ne_collector.services.collection import CollectionBatch, apply_ocr_address_completion
+from immo_ne_collector.services.comparis_items import flatten_comparis_item, is_comparis_item
 from immo_ne_collector.services.images import valid_http_url
 from immo_ne_collector.services.normalization import normalize_raw_listing
 from immo_ne_collector.services.persistence import PersistenceResult, persist_collection_batch
@@ -148,6 +149,8 @@ def apify_item_to_raw_listing(
     ``assume_sale`` : l'acteur a été lancé sur une recherche **vente** ; un item sans type
     d'offre exploitable est alors une vente (une location explicite reste une location).
     """
+    if is_comparis_item(item):  # état de page imbriqué (ad, basicInfo…), voir comparis_items
+        item = flatten_comparis_item(item)
     url = valid_http_url(_first(item, "url", "link", "detailUrl", "listingUrl", "href"))
     if not url:
         return None
@@ -159,6 +162,10 @@ def apify_item_to_raw_listing(
         "transaction_type": transaction_type,
         "apify_item": dict(item),
     }
+    if price_on_request := (item.get("comparis") or {}).get("priceText"):
+        if not item.get("price"):
+            raw_data["price_on_request"] = True
+            raw_data["price_text"] = price_on_request
     if transaction_type == "unknown" and assume_sale:
         raw_data["transaction_type"] = "sale"
         raw_data["transaction_type_reason"] = "sale_search_start_url"
