@@ -231,7 +231,7 @@ def _comparis_config(canton: str) -> SourceCantonConfig:
         note=(
             "Comparis est protégé par DataDome (HTTP 403 + captcha dès la 1re requête, même sur "
             "les pages de résultats autorisées par robots.txt) : pas de collecte native sans "
-            "contournement. Apify en dernier recours."
+            "contournement. Collecte via Apify (--platform comparis)."
         ),
     )
 

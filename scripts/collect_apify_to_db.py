@@ -6,15 +6,17 @@ Exemples :
     python3 scripts/collect_apify_to_db.py --cantons NE --from-json data/apify_ne.json  # sans API
     python3 scripts/collect_apify_to_db.py --platform immoscout --cantons NE --record-run
 
---platform choisit les URL de départ (Homegate ou ImmoScout24) et le nom de source enregistré
-(homegate_apify / immoscout_apify). --record-run inscrit l'exécution dans daily_runs (page
+--platform choisit le site (homegate, immoscout, comparis, immobilier_ch) : acteur, URL de départ,
+format d'entrée et nom de source (<platform>_apify), voir services/apify_platforms.py.
+--record-run inscrit l'exécution dans daily_runs (page
 « Collectes ») : c'est ainsi que le lance services/scraping_manager.py.
 
 La chaîne est celle des scrapers : normalisation, filtrage strict canton + vente, OCR facultatif
 (OCR_ENABLED), puis persist_collection_batch (déduplication permissive). Chaque appel à l'acteur
 est enregistré dans apify_usage (page « Coûts »).
 
-Variables : APIFY_TOKEN (obligatoire sauf --from-json), APIFY_ACTOR_ID (facultatif).
+Variables : APIFY_TOKEN (obligatoire sauf --from-json), APIFY_ACTOR_ID (Homegate/ImmoScout24),
+APIFY_COMPARIS_ACTOR_ID, APIFY_IMMOBILIER_CH_ACTOR_ID (facultatives).
 Dépendance : pip install -e '.[apify]'.
 """
 
@@ -39,14 +41,12 @@ from immo_ne_collector.services.apify_import import (
     import_apify_items,
     run_dataset_id,
 )
+from immo_ne_collector.services.apify_platforms import PLATFORMS as PLATFORM_REGISTRY
+from immo_ne_collector.services.apify_platforms import ApifyPlatform
 from immo_ne_collector.services.run_diagnostics import overall_status
-from immo_ne_collector.services.source_config import (
-    ROMANDY_CANTONS,
-    get_sale_source_urls,
-    normalize_canton,
-)
+from immo_ne_collector.services.source_config import ROMANDY_CANTONS, normalize_canton
 
-PLATFORMS = ("homegate", "immoscout")
+PLATFORMS = tuple(PLATFORM_REGISTRY)
 
 
 def _parse_cantons(value: str) -> list[str]:
@@ -75,10 +75,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-items", type=int, default=20, help=f"annonces par canton (1 à {MAX_ITEMS_CAP})"
     )
-    parser.add_argument("--actor", default=None, help="ID de l'acteur (défaut : APIFY_ACTOR_ID)")
+    parser.add_argument(
+        "--actor", default=None, help="ID de l'acteur (défaut : celui de la plateforme)"
+    )
     parser.add_argument(
         "--platform", choices=PLATFORMS, default="homegate",
-        help="site visé par l'acteur : homegate (défaut) ou immoscout",
+        help="site visé : " + ", ".join(PLATFORMS) + " (défaut : homegate)",
     )  # fmt: skip
     parser.add_argument(
         "--source", default=None, help="nom de source (défaut : <platform>_apify)"
@@ -132,13 +134,9 @@ def _load_json_items(path: Path) -> list[dict]:
 
 
 def _call_actor(client, actor_id: str, canton: str, max_items: int, platform: str = "homegate"):
-    urls = [cfg.url for cfg in get_sale_source_urls(source=platform, canton=canton)]
-    run_input = {
-        "startUrls": [{"url": url} for url in urls],
-        "maxItems": max_items,
-        "offer": "sale",
-    }
-    print(f"[{canton}] lancement de l'acteur {actor_id} ({len(urls)} URL, {max_items} max)…")
+    run_input = PLATFORM_REGISTRY[platform].run_input(canton, max_items)
+    count = len(run_input.get("startUrls") or [])
+    print(f"[{canton}] lancement de l'acteur {actor_id} ({count} URL, {max_items} max)…")
     return client.actor(actor_id).call(run_input=run_input)
 
 
@@ -214,9 +212,9 @@ async def _finish_run(run: DailyRun, args: argparse.Namespace, details: list[dic
         await session.commit()
 
 
-async def _record_usage(run, actor_id: str) -> None:
+async def _record_usage(run, actor_id: str, platform: str, items: int | None) -> None:
     async with AsyncSessionLocal() as session:
-        session.add(apify_usage_from_run(run, actor_id))
+        session.add(apify_usage_from_run(run, actor_id, platform=platform, items=items))
         await session.commit()
 
 
@@ -225,11 +223,15 @@ async def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     settings = get_settings()
 
+    platform: ApifyPlatform = PLATFORM_REGISTRY[args.platform]
+    if platform.note:
+        print(f"[{platform.label}] {platform.note}")
+
     if args.from_json:
         items = _load_json_items(args.from_json)
         report = await import_apify_items(
             items, canton=args.cantons[0], source=args.source,
-            max_items=args.max_items, dry_run=args.dry_run,
+            max_items=args.max_items, dry_run=args.dry_run, assume_sale=platform.assume_sale,
         )  # fmt: skip
         _print_report(report, args.dry_run)
         return 1 if report.errors else 0
@@ -257,7 +259,7 @@ async def main(argv: list[str] | None = None) -> int:
         return 2
 
     client = ApifyClient(settings.apify_token)
-    actor_id = args.actor or settings.apify_actor_id
+    actor_id = args.actor or platform.actor_id(settings.apify_actor_id)
     for canton in args.cantons:
         try:
             run = await asyncio.to_thread(
@@ -269,17 +271,24 @@ async def main(argv: list[str] | None = None) -> int:
         if run is None:
             fail(canton, "l'acteur n'a renvoyé aucun run.")
             continue
-        await _record_usage(run, actor_id)  # même en --dry-run : l'appel a été facturé
+        # Coût enregistré dans tous les cas, même en --dry-run : l'appel a été facturé.
         dataset_id = run_dataset_id(run)
         if not dataset_id:
+            await _record_usage(run, actor_id, args.platform, None)
             fail(canton, "pas de dataset dans le run.")
             continue
-        items = await asyncio.to_thread(
-            lambda ds=dataset_id: list(client.dataset(ds).iterate_items(limit=args.max_items))
-        )
+        try:
+            items = await asyncio.to_thread(
+                lambda ds=dataset_id: list(client.dataset(ds).iterate_items(limit=args.max_items))
+            )
+        except Exception as exc:
+            await _record_usage(run, actor_id, args.platform, None)
+            fail(canton, f"lecture du dataset impossible : {exc}")
+            continue
+        await _record_usage(run, actor_id, args.platform, len(items))
         report = await import_apify_items(
             items, canton=canton, source=args.source,
-            max_items=args.max_items, dry_run=args.dry_run,
+            max_items=args.max_items, dry_run=args.dry_run, assume_sale=platform.assume_sale,
         )  # fmt: skip
         _print_report(report, args.dry_run)
         details.append(_detail(args.platform, canton, args.max_items, report, None))

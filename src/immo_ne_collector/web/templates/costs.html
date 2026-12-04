@@ -23,6 +23,23 @@
 {% endcall %}
 {% endcall %}
 
+{% macro platform_table(rows) %}
+{% call table(["Site", "Coût", "Requêtes", "En échec", "Annonces reçues", "Coût / annonce"]) %}
+  {% for p in rows %}
+  <tr class="{{ TR }}"><td class="{{ TD }}">{{ p.label }}</td><td class="{{ TD }} tabular-nums">{{ usd(p.total_cost) }}</td><td class="{{ TD }} tabular-nums">{{ p.requests }}</td><td class="{{ TD }} tabular-nums">{{ p.failed }}</td><td class="{{ TD }} tabular-nums">{{ p.items }}</td><td class="{{ TD }} tabular-nums">{{ usd(p.cost_per_item) if p.cost_per_item is not none else "–" }}</td></tr>
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{% call section("Par site (" ~ cur.label ~ ")") %}
+{% if overview.by_platform %}{{ platform_table(overview.by_platform) }}{% else %}<p class="text-sm text-muted">Aucun appel ce mois-ci.</p>{% endif %}
+<p class="mt-2 text-xs text-muted">Coût / annonce = coût total ÷ annonces reçues de l'acteur (avant filtre canton/vente). Les appels antérieurs à la v5 ne sont rattachés à aucun site.</p>
+{% endcall %}
+
+{% call section("Par site (depuis le début)") %}
+{{ platform_table(overview.by_platform_all_time) }}
+{% endcall %}
+
 {% call section("Par acteur (" ~ cur.label ~ ")") %}
 {% if overview.by_actor %}
 {% call table(["Acteur", "Coût", "Requêtes"]) %}
@@ -34,9 +51,9 @@
 {% endcall %}
 
 {% call section("Derniers appels") %}
-{% call table(["Date", "Acteur", "Statut", "Coût"]) %}
+{% call table(["Date", "Site", "Acteur", "Annonces", "Statut", "Coût"]) %}
   {% for u in overview.recent %}
-  <tr class="{{ TR }}"><td class="{{ TD }} tabular-nums">{{ u.date.astimezone(tz).strftime("%d.%m.%Y %H:%M") }}</td><td class="{{ TD }}">{{ u.actor_id }}</td><td class="{{ TD }}">{{ u.status }}</td><td class="{{ TD }} tabular-nums">{{ usd(u.cost) }}</td></tr>
+  <tr class="{{ TR }}"><td class="{{ TD }} tabular-nums">{{ u.date.astimezone(tz).strftime("%d.%m.%Y %H:%M") }}</td><td class="{{ TD }}">{{ platform_label(u.platform) }}</td><td class="{{ TD }}">{{ u.actor_id }}</td><td class="{{ TD }} tabular-nums">{{ u.items if u.items is not none else "–" }}</td><td class="{{ TD }}">{{ u.status }}</td><td class="{{ TD }} tabular-nums">{{ usd(u.cost) }}</td></tr>
   {% endfor %}
 {% endcall %}
 {% endcall %}

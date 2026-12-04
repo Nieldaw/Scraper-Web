@@ -11,6 +11,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from immo_ne_collector.models import ApifyUsage
+from immo_ne_collector.services.apify_platforms import platform_label
 
 LOCAL_TZ = ZoneInfo("Europe/Zurich")
 FAILED_STATUSES = frozenset({"FAILED", "ABORTED", "ABORTING", "TIMED-OUT", "TIMED_OUT", "ERROR"})
@@ -45,9 +46,27 @@ class ActorSummary:
 
 
 @dataclass(frozen=True)
+class PlatformSummary:
+    """Un site (homegate, comparis…) sur une période : de quoi comparer les acteurs."""
+
+    platform: str | None
+    label: str
+    total_cost: Decimal
+    requests: int
+    failed: int
+    items: int  # annonces reçues (appels dont le nombre est connu)
+
+    @property
+    def cost_per_item(self) -> Decimal | None:
+        return self.total_cost / self.items if self.items else None
+
+
+@dataclass(frozen=True)
 class CostsOverview:
     current: MonthSummary
     by_actor: list[ActorSummary]
+    by_platform: list[PlatformSummary]  # mois courant
+    by_platform_all_time: list[PlatformSummary]
     history: list[MonthSummary]  # du plus récent au plus ancien, mois courant inclus
     recent: list[ApifyUsage]
     all_time_cost: Decimal
@@ -75,6 +94,27 @@ async def _month(session: AsyncSession, start: datetime, end: datetime) -> Month
         requests=int(row[1]),
         failed=int(row[2]),
     )
+
+
+async def _by_platform(
+    session: AsyncSession, start: datetime | None = None, end: datetime | None = None
+) -> list[PlatformSummary]:
+    query = select(
+        ApifyUsage.platform,
+        func.coalesce(func.sum(ApifyUsage.cost), 0),
+        func.count(),
+        _failed_count_expr(),
+        func.coalesce(func.sum(ApifyUsage.items), 0),
+    ).group_by(ApifyUsage.platform)
+    if start is not None and end is not None:
+        query = query.where(ApifyUsage.date >= start, ApifyUsage.date < end)
+    rows = (await session.execute(query)).all()
+    summaries = [
+        PlatformSummary(p, platform_label(p), Decimal(c), int(n), int(f), int(i))
+        for p, c, n, f, i in rows
+    ]
+    # Les sites d'abord (par coût décroissant), les appels non attribués à la fin.
+    return sorted(summaries, key=lambda x: (x.platform is None, -x.total_cost, x.label))
 
 
 async def load_costs_overview(
@@ -109,6 +149,8 @@ async def load_costs_overview(
     return CostsOverview(
         current=current,
         by_actor=[ActorSummary(a, Decimal(c), int(n)) for a, c, n in actors],
+        by_platform=await _by_platform(session, start, end),
+        by_platform_all_time=await _by_platform(session),
         history=history,
         recent=list(last),
         all_time_cost=Decimal(total[0]),

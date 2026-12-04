@@ -141,19 +141,27 @@ def _agency(item: Mapping[str, Any]) -> tuple[str | None, str | None]:
 
 
 def apify_item_to_raw_listing(
-    item: Mapping[str, Any], *, source: str = DEFAULT_SOURCE
+    item: Mapping[str, Any], *, source: str = DEFAULT_SOURCE, assume_sale: bool = False
 ) -> RawListing | None:
-    """Convertit un item du dataset Apify. ``None`` si l'item n'a pas d'URL exploitable."""
+    """Convertit un item du dataset Apify. ``None`` si l'item n'a pas d'URL exploitable.
+
+    ``assume_sale`` : l'acteur a été lancé sur une recherche **vente** ; un item sans type
+    d'offre exploitable est alors une vente (une location explicite reste une location).
+    """
     url = valid_http_url(_first(item, "url", "link", "detailUrl", "listingUrl", "href"))
     if not url:
         return None
     images = _image_urls(item)
     agency_name, agency_email = _agency(item)
+    transaction_type = _transaction_type(item, url)
     raw_data: dict[str, Any] = {
         "collector": "apify",
-        "transaction_type": _transaction_type(item, url),
+        "transaction_type": transaction_type,
         "apify_item": dict(item),
     }
+    if transaction_type == "unknown" and assume_sale:
+        raw_data["transaction_type"] = "sale"
+        raw_data["transaction_type_reason"] = "sale_search_start_url"
     if images:
         raw_data["images"] = images
     if agency_name:
@@ -206,6 +214,7 @@ def build_apify_batch(
     canton: str,
     source: str = DEFAULT_SOURCE,
     max_items: int = MAX_ITEMS_CAP,
+    assume_sale: bool = False,
 ) -> tuple[CollectionBatch, ApifyImportReport]:
     """Items Apify → lot normalisé et filtré (canton strict, ventes uniquement)."""
     report = ApifyImportReport(canton=canton)
@@ -214,7 +223,7 @@ def build_apify_batch(
         if report.received >= min(max_items, MAX_ITEMS_CAP):
             break
         report.received += 1
-        raw = apify_item_to_raw_listing(item, source=source)
+        raw = apify_item_to_raw_listing(item, source=source, assume_sale=assume_sale)
         if raw is None:
             report.without_url += 1
             continue
@@ -237,9 +246,12 @@ async def import_apify_items(
     source: str = DEFAULT_SOURCE,
     max_items: int = MAX_ITEMS_CAP,
     dry_run: bool = False,
+    assume_sale: bool = False,
 ) -> ApifyImportReport:
     """Normalise, filtre et enregistre les items (``dry_run`` : rien n'est écrit)."""
-    batch, report = build_apify_batch(items, canton=canton, source=source, max_items=max_items)
+    batch, report = build_apify_batch(
+        items, canton=canton, source=source, max_items=max_items, assume_sale=assume_sale
+    )
     if dry_run or not batch.listings:
         return report
     batch, report.ocr_addresses = await apply_ocr_address_completion(batch)
@@ -256,7 +268,9 @@ def _run_field(run: Any, *names: str) -> Any:
     return None
 
 
-def apify_usage_from_run(run: Any, actor_id: str) -> ApifyUsage:
+def apify_usage_from_run(
+    run: Any, actor_id: str, *, platform: str | None = None, items: int | None = None
+) -> ApifyUsage:
     """Ligne ``apify_usage`` (page Coûts) à partir du run renvoyé par ``actor.call()``."""
     cost = _run_field(run, "usageTotalUsd", "usage_total_usd")
     try:
@@ -264,7 +278,13 @@ def apify_usage_from_run(run: Any, actor_id: str) -> ApifyUsage:
     except InvalidOperation:
         amount = Decimal("0")
     status = str(_run_field(run, "status") or "UNKNOWN")
-    return ApifyUsage(actor_id=actor_id, cost=amount, status=status.split(".")[-1].upper())
+    return ApifyUsage(
+        actor_id=actor_id,
+        cost=amount,
+        status=status.split(".")[-1].upper(),
+        platform=platform,
+        items=items,
+    )
 
 
 def run_dataset_id(run: Any) -> str | None:

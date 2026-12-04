@@ -30,6 +30,7 @@ ENABLED_SOURCES: dict[str, str] = {
     "realadvisor": "RealAdvisor",
     "homegate": "Homegate",
     "immoscout": "ImmoScout24",
+    "comparis": "Comparis",
 }
 # Notes affichées sous le nom de la source dans la page Configuration.
 _APIFY_NOTE = (
@@ -40,14 +41,16 @@ SOURCE_NOTES: dict[str, str] = {
     "homegate": _APIFY_NOTE,
     "immoscout": _APIFY_NOTE,
     "realadvisor": "Scraper natif, gratuit. Pages publiques autorisées par robots.txt : 1re page "
-    "du canton, des appartements et des maisons (≈ 70 annonces par canton), quel que soit « Pages ».",
+    "du canton, des appartements et des maisons (≈ 70 annonces par canton), quel que soit "
+    "« Pages ».",
     "immobilier_ch": "Indisponible : le site renvoie un challenge anti-bot (AWS WAF) aux robots "
     "qui s'identifient honnêtement. Utilisez l'import manuel d'une page enregistrée ci-dessous.",
-    "comparis": "Indisponible : protection anti-bot DataDome (HTTP 403 + captcha) dès la "
-    "première requête. Seule option : Apify, en dernier recours.",
+    "comparis": "En test via Apify (acteur memo23/comparis-ch-scraper, ≈ 0.001 $ par annonce + "
+    "0.05 $ par lancement) : « Annonces max » par canton, 20 si vide. Comparis bloque l'accès "
+    "direct (DataDome). Coût comparé aux autres sites dans « Coûts Apify ».",
 }
 # Sources connues mais non lançables depuis l'interface (raison dans SOURCE_NOTES).
-DISABLED_SOURCES: dict[str, str] = {"immobilier_ch": "Immobilier.ch", "comparis": "Comparis"}
+DISABLED_SOURCES: dict[str, str] = {"immobilier_ch": "Immobilier.ch"}
 MAX_PAGES_UI = 5
 MAX_LISTINGS_UI = 500
 MAX_DETAILS_UI = 100

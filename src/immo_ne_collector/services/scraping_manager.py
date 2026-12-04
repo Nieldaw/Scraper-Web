@@ -2,10 +2,12 @@
 
 L'utilisateur coche des sources ; le gestionnaire choisit le moyen de collecte de chacune :
 
-- **Anibis, Lookmove, RealAdvisor** → scrapers natifs (``python -m immo_ne_collector.jobs.daily_collect``) ;
-- **Homegate, ImmoScout24** → acteur Apify (``scripts/collect_apify_to_db.py --platform …``).
-  Leur accès direct est bloqué par une protection anti-bot ; on ne la contourne pas, on passe
-  par Apify (service payant, coût enregistré dans ``apify_usage``).
+- **Anibis, Lookmove, RealAdvisor** → scrapers natifs
+  (``python -m immo_ne_collector.jobs.daily_collect``) ;
+- **Homegate, ImmoScout24, Comparis** → acteur Apify (``scripts/collect_apify_to_db.py
+  --platform …``, acteur par site dans ``services/apify_platforms.py``). Leur accès direct est
+  bloqué par une protection anti-bot ; on ne la contourne pas, on passe par Apify (service
+  payant, coût enregistré par site dans ``apify_usage``).
 
 Les étapes tournent l'une après l'autre dans des sous-processus (arguments en liste, sans shell)
 pour ne pas bloquer le serveur web, et écrivent dans un même journal ``data/logs/collect_*.log``.
@@ -32,6 +34,9 @@ from immo_ne_collector.config import get_settings
 from immo_ne_collector.db import AsyncSessionLocal
 from immo_ne_collector.services import collection_jobs
 from immo_ne_collector.services.collection_jobs import (
+    ENABLED_SOURCES as SOURCE_LABELS,
+)
+from immo_ne_collector.services.collection_jobs import (
     CollectionBusyError,
     CollectionRequest,
     build_argv,
@@ -39,7 +44,7 @@ from immo_ne_collector.services.collection_jobs import (
 )
 
 NATIVE_SOURCES = ("anibis", "lookmove", "realadvisor")
-APIFY_SOURCES = ("homegate", "immoscout")
+APIFY_SOURCES = ("homegate", "immoscout", "comparis")
 APIFY_DEFAULT_ITEMS = 20  # annonces par canton si « Annonces max » est vide
 APIFY_MAX_ITEMS = 100  # = MAX_ITEMS_CAP du script : pas de collecte de masse (et coût maîtrisé)
 APIFY_SCRIPT = Path("scripts") / "collect_apify_to_db.py"
@@ -119,8 +124,8 @@ def check_request(request: CollectionRequest) -> None:
     problem = apify_problem() if apify else None
     if problem:
         raise ValueError(
-            f"Homegate et ImmoScout24 passent par Apify, qui n'est pas prêt : {problem}. "
-            "Décochez ces sources ou configurez Apify."
+            f"{', '.join(SOURCE_LABELS.get(s, s) for s in apify)} passe(nt) par Apify, qui "
+            f"n'est pas prêt : {problem}. Décochez ces sources ou configurez Apify."
         )
 
 

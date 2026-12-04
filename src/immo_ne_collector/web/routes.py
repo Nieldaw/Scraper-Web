@@ -41,6 +41,7 @@ from immo_ne_collector.services import (
 from immo_ne_collector.services import prospection as drafts_service
 from immo_ne_collector.services.amenities import extract_amenities
 from immo_ne_collector.services.apify_costs import LOCAL_TZ, format_usd, load_costs_overview
+from immo_ne_collector.services.apify_platforms import platform_label
 from immo_ne_collector.services.app_settings import get_app_settings, save_app_settings
 from immo_ne_collector.services.chat import MAX_QUESTION_CHARS
 from immo_ne_collector.services.collection_jobs import (
@@ -1140,7 +1141,15 @@ async def duplicates_undo(
 @router.get("/costs", response_class=HTMLResponse)
 async def costs_page(request: Request, session: SessionDep):
     overview = await load_costs_overview(session)
-    return _render(request, "costs.html", "costs", overview=overview, usd=format_usd, tz=LOCAL_TZ)
+    return _render(
+        request,
+        "costs.html",
+        "costs",
+        overview=overview,
+        usd=format_usd,
+        tz=LOCAL_TZ,
+        platform_label=platform_label,
+    )
 
 
 @router.get("/analysis", response_class=HTMLResponse)

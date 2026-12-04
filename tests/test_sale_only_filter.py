@@ -94,7 +94,7 @@ def test_modele_apify_usage_colonnes():
     from immo_ne_collector.models import ApifyUsage
 
     cols = {c.name for c in ApifyUsage.__table__.columns}
-    assert cols == {"id", "date", "actor_id", "cost", "status"}
+    assert cols == {"id", "date", "actor_id", "cost", "status", "platform", "items"}
     assert ApifyUsage.__tablename__ == "apify_usage"
 
 
