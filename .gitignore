@@ -27,3 +27,6 @@ data/logs/*.log
 *.bak
 .claude/
 dist/
+
+# Photos générées par scripts/seed_ocr_test.py
+src/immo_ne_collector/web/static/demo/ocr_test_*.png
