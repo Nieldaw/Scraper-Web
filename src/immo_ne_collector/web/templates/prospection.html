@@ -37,6 +37,7 @@
     {% for target, text, variant, tip in (("validated", "Valider", "secondary", TIPS.btn_validate), ("draft", "Remettre en brouillon", "ghost", TIPS.btn_back_to_draft), ("sent", "Marquer comme envoyé", "secondary", TIPS.btn_mark_sent)) %}
     {% if target in transitions.get(d.status, []) %}
     <form method="post" action="/prospection/{{ d.id }}/status">
+      {{ csrf_input() }}
       <input type="hidden" name="status" value="{{ target }}">
       <input type="hidden" name="back" value="{{ status }}">
       {{ button(text, variant=variant, size="sm", tip=tip) }}
@@ -48,6 +49,7 @@
   {% set agency_email = agency_emails.get(d.id) %}
   {% set blocked = not smtp_ready or placeholders.get(d.id) %}
   <form method="post" action="/prospection/{{ d.id }}/send" class="draft-send space-y-1.5 border-t border-border pt-4">
+    {{ csrf_input() }}
     <input type="hidden" name="back" value="{{ status }}">
     <label for="recipient-{{ d.id }}" class="{{ LABEL }}">Destinataire (contact de l'agence)</label>
     <div class="flex flex-wrap gap-2">

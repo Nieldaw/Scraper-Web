@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     # Collecte automatique à l'heure choisie dans « Mon compte » (services/scheduler.py).
     scheduler_enabled: bool = True
 
+    # Connexion obligatoire et jeton CSRF sur tous les POST (web/security.py). Ne désactiver
+    # (AUTH_ENABLED=false) que pour les tests automatisés : l'application serait ouverte à tous.
+    auth_enabled: bool = True
+    # Clé de signature du cookie de session. Vide = clé aléatoire créée une fois dans
+    # data/session_secret (la changer déconnecte tout le monde).
+    session_secret: str | None = None
+    session_max_age_days: int = 14
+    # Cookie « Secure » (envoyé uniquement en HTTPS) : à activer derrière un proxy HTTPS.
+    session_cookie_secure: bool = False
+
     # E-mail d'alerte quand une collecte échoue ou n'aboutit qu'en partie (sujet commençant par
     # « [ERREUR] <APP_NAME> », pour une règle Gmail). Vide = aucune alerte d'erreur.
     error_notification_email: str | None = "Yxdrasill@gmail.com"

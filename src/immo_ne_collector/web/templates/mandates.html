@@ -12,6 +12,7 @@
        ce qui bloquait l'aperçu tant que le champ « Nom » (obligatoire) était vide. #}
     <div hx-get="/mandates/preview" hx-include="find form" hx-trigger="load, input changed delay:300ms, change" hx-target="#match-box" hx-swap="innerHTML">
     <form method="post" action="/mandates" class="space-y-6">
+      {{ csrf_input() }}
       <div class="space-y-1.5">
         <label for="mandate-name" class="{{ LABEL }}">Nom</label>
         <input id="mandate-name" name="name" required value="{{ form.get('name', '') }}" class="{{ INPUT }}">

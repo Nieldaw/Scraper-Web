@@ -82,6 +82,7 @@
 {% include "_property_grid.html" %}
 
 <form id="bulk" class="bulkbar sticky bottom-4 z-30 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent/40 bg-surface p-4 shadow-pop" method="post" action="/properties/bulk" hidden aria-label="Actions sur la sélection">
+  {{ csrf_input() }}
   <input type="hidden" name="back" value="{{ qs }}" data-bulk-back>
   <p class="text-sm font-medium text-fg"><span data-bulk-count class="tabular-nums">0</span> sélectionné(s)</p>
   {{ button("Annuler la sélection", variant="ghost", size="sm", type="button", attrs="data-bulk-clear") }}

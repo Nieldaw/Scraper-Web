@@ -61,6 +61,8 @@ services:
       ERROR_NOTIFICATION_EMAIL: ${ERROR_NOTIFICATION_EMAIL-Yxdrasill@gmail.com}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Connexion (V4) : clé du cookie de session ; vide = clé créée dans data/session_secret.
+      SESSION_SECRET: ${SESSION_SECRET:-}
     ports:
       # Accessible depuis ce PC uniquement (127.0.0.1), pas depuis le réseau local.
       - "127.0.0.1:8000:8000"

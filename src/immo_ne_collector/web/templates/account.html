@@ -7,16 +7,23 @@
 {% if message %}{% call toast("accent") %}{{ message }}{% endcall %}{% endif %}
 {{ page_header("Mon compte", "Votre profil, vos préférences et l'état des services utilisés par l'application.") }}
 
+{% set user = current_user() %}
+{% set user_label = (user.display_name or user.email) if user else "Collecteur" %}
 <section class="account-profile {{ CARD }} flex flex-wrap items-center gap-4 p-6">
-  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-base font-semibold text-accent" aria-hidden="true">C</span>
+  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-base font-semibold text-accent" aria-hidden="true">{{ user_label[:1] | upper }}</span>
   <div class="min-w-0 space-y-1">
-    <p class="text-base font-semibold text-fg">Collecteur</p>
-    <p class="text-sm text-muted">Utilisateur local : l'application tourne sur cet ordinateur (127.0.0.1), sans identifiant ni mot de passe.</p>
+    <p class="text-base font-semibold text-fg">{{ user_label }}{% if user and user.is_admin %} {{ badge("Administrateur", "accent") }}{% endif %}</p>
+    {% if user %}
+    <p class="text-sm text-muted">{{ user.email }}{% if user.last_login_at %} · dernière connexion le {{ user.last_login_at.astimezone(LOCAL_TZ).strftime("%d.%m.%Y à %H:%M") }}{% endif %}. Mot de passe et autres comptes : <code class="{{ CODE }}">scripts/create_user.py</code>.</p>
+    {% else %}
+    <p class="text-sm text-muted">Connexion désactivée (AUTH_ENABLED=false) : l'application est ouverte à quiconque atteint son adresse.</p>
+    {% endif %}
   </div>
 </section>
 
 {% call section("Préférences") %}
 <form method="post" action="/account/preferences" class="preferences {{ CARD }} grid gap-5 p-6 sm:grid-cols-2">
+  {{ csrf_input() }}
   <div class="space-y-1.5">
     <label for="collect_time" class="{{ LABEL }}" data-tippy-content="{{ TIPS.pref_collect_time }}">Heure de la collecte automatique</label>
     <input id="collect_time" name="collect_time" type="time" value="{{ prefs.collect_time or '' }}" class="{{ INPUT }}">
@@ -36,6 +43,7 @@
 
 {% call section("Alertes") %}
 <form method="post" class="alerts {{ CARD }} grid gap-5 p-6 sm:grid-cols-2">
+  {{ csrf_input() }}
   <div class="alert-error-email space-y-1.5">
     <p class="{{ LABEL }}" data-tippy-content="{{ TIPS.alert_error_email }}">Erreurs de collecte (e-mail)</p>
     <p class="text-sm text-fg">{{ error_email or "Désactivé" }}</p>

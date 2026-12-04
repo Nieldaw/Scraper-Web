@@ -1,7 +1,8 @@
-# Sécurité – état des lieux V3 (premier audit)
+# Sécurité – état des lieux
 
-Version 0.1, décembre 2026, branche `feat/v5-sources-natives`. Premier passage : inventaire,
-modèle de menace et constats vérifiés dans le code. Ce n'est pas encore un test d'intrusion.
+Version 0.2, décembre 2026, branche `main`. V3 : inventaire, modèle de menace et constats
+vérifiés dans le code (ce n'est pas un test d'intrusion). **V4 : S1 (authentification) et S2
+(CSRF) corrigés**, voir section 2 bis.
 
 ## 1. Périmètre et modèle de menace
 
@@ -27,14 +28,14 @@ Gravité : 🔴 élevée · 🟠 moyenne · 🟡 faible · ✅ bon point vérifi
 
 | # | Gravité | Constat | Où |
 |---|---|---|---|
-| S1 | 🔴 | **Aucune authentification** sur l'interface ni sur l'API. La table `users` existe (préparation V4) mais aucune route ne l'utilise. Tout client qui atteint le port 8000 a tous les droits : lancer des collectes Apify payantes, envoyer un brouillon validé, fusionner ou supprimer des biens. | `web/routes.py`, `models.User` |
-| S2 | 🔴 | **Pas de protection CSRF** sur les 17 routes `POST` (pas de jeton, pas de contrôle `Origin`/`Referer`). Même avec le port limité à `127.0.0.1`, une page web malveillante ouverte sur le même PC peut soumettre un formulaire vers `http://localhost:8000/…` (ex. `/prospection/{id}/send`, `/settings`, `/account/preferences`). Atténué par le fait que les identifiants de biens et de brouillons sont des UUID non devinables, mais `/settings` (collecte Apify) n'en demande aucun. | `main.py` (aucun middleware) |
+| S1 | ✅ corrigé (V4) | *Constat V3 :* aucune authentification ; tout client atteignant le port 8000 avait tous les droits (collectes Apify payantes, envoi d'e-mails, fusions). *Correction :* connexion obligatoire sur toutes les pages et l'API, voir 2 bis. | `web/security.py`, `web/auth_routes.py` |
+| S2 | ✅ corrigé (V4) | *Constat V3 :* aucun jeton CSRF sur les routes `POST` ; une page web malveillante ouverte sur le même PC pouvait soumettre un formulaire vers `http://localhost:8000/…` (ex. `/settings`, `/prospection/{id}/send`). *Correction :* jeton exigé sur tout `POST`, voir 2 bis. | `web/security.py`, `static/csrf.js` |
 | S3 | 🟠 | En développement, `docker-compose.yml` publie PostgreSQL sur **toutes les interfaces** (`5432:5432`) avec le mot de passe par défaut `immo`/`immo` si `.env` ne le définit pas. Sur un réseau partagé, la base est accessible. Le compose utilisateur ne publie pas la base ✅. | `docker-compose.yml` |
 | S4 | 🟠 | Expérience locale **non commitée** : `http_fetcher.py` bascule sur FlareSolverr en cas de 403/429 (contournement anti-bot, contraire aux règles du projet), et le service `flaresolverr` publie le port 8191 sur toutes les interfaces. Ce n'est pas livré (`make package` part de HEAD) mais c'est actif dans l'arbre de travail. | arbre de travail |
-| S5 | 🟠 | Scripts et feuilles de style tiers chargés depuis des CDN (Tailwind play CDN, unpkg, jsDelivr, Google Fonts) **sans `integrity` (SRI)**. Une compromission d'un CDN exécuterait du JavaScript dans l'application, qui a tous les droits (cf. S1). Les versions sont épinglées ✅. | `web/templates/base.html` |
+| S5 | 🟠 | Scripts et feuilles de style tiers chargés depuis des CDN (Tailwind play CDN, unpkg, jsDelivr, Google Fonts) **sans `integrity` (SRI)**. Une compromission d'un CDN exécuterait du JavaScript dans l'application, avec les droits de l'utilisateur connecté. Les versions sont épinglées ✅. | `web/templates/base.html` |
 | S6 | 🟡 | `{{ attrs \| safe }}` dans les macros `button`/`link` : sans risque tant que `attrs` reste une chaîne écrite par le développeur. Ne jamais y passer une donnée collectée ou saisie. | `web/templates/_components.html` |
 | S7 | 🟡 | Pas d'en-têtes de sécurité HTTP (`Content-Security-Policy`, `X-Frame-Options`/`frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`). | `main.py` |
-| S8 | 🟡 | Le conteneur applicatif écoute sur `0.0.0.0` à l'intérieur du conteneur. C'est correct parce que le compose ne publie que `127.0.0.1:8000` ✅, mais un `docker run -p 8000:8000` manuel exposerait l'application (cf. S1). | `Dockerfile.app` |
+| S8 | 🟡 | Le conteneur applicatif écoute sur `0.0.0.0` à l'intérieur du conteneur. C'est correct parce que le compose ne publie que `127.0.0.1:8000` ✅, mais un `docker run -p 8000:8000` manuel exposerait la page de connexion au réseau. | `Dockerfile.app` |
 | ✅ | — | Secrets : `.env` et `.env.*` ignorés par git, seul `.env.example` est suivi (sans valeur réelle) ; aucun `*.bak` n'est suivi. `make package` construit le zip depuis HEAD. | `.gitignore`, `scripts/build_package.py` |
 | ✅ | — | Jeton Telegram masqué dans les erreurs et le `repr` ; `GITHUB_TOKEN` fourni à git par un credential helper local (`.git/config`), jamais écrit dans un fichier suivi. | `services/telegram.py` |
 | ✅ | — | Sous-processus lancés avec une liste d'arguments, sans shell (`create_subprocess_exec`) ; pas d'`eval`, de `pickle` ni de `shell=True` trouvés. | `services/scraping_manager.py` |
@@ -43,12 +44,49 @@ Gravité : 🔴 élevée · 🟠 moyenne · 🟡 faible · ✅ bon point vérifi
 | ✅ | — | Tests isolés : base `_test` obligatoire, SMTP/Telegram/Anthropic vidés, aucun envoi réel. | `tests/conftest.py` |
 | ✅ | — | Collecte : robots.txt vérifié pour les sources v5, User-Agent honnête, arrêt sur challenge anti-bot, pagination plafonnée. | `scrapers/polite_fetch.py`, `scrapers/robots.py` |
 
+## 2 bis. Corrections V4
+
+**S1 – Connexion obligatoire** (`web/security.py`, `web/auth_routes.py`, `services/auth.py`)
+- Toutes les pages et l'API exigent un compte actif, sauf `/login`, `/setup`, `/health` et
+  `/static/`. Sans session : redirection vers `/login` (retour à la page demandée, chemin local
+  uniquement), `401` JSON pour `/api`, `401` + `HX-Redirect` pour HTMX.
+- Mots de passe hachés avec **scrypt** (`hashlib.scrypt`, sel aléatoire de 16 octets, n=2¹⁴,
+  r=8, p=1), 10 caractères minimum, comparaison en temps constant ; un e-mail inconnu prend le
+  même temps qu'un mauvais mot de passe et reçoit le même message.
+- Session : cookie `immo_session` signé HMAC-SHA256, `HttpOnly`, `SameSite=Lax`, 14 jours
+  (`SESSION_MAX_AGE_DAYS`), `Secure` activable (`SESSION_COOKIE_SECURE`). Clé : `SESSION_SECRET`,
+  sinon clé aléatoire créée une fois dans `data/session_secret` (droits 600, ignorée par git).
+  Le cookie contient une empreinte du mot de passe : le changer ferme les sessions ouvertes ;
+  un compte désactivé ou supprimé est déconnecté à la requête suivante.
+- Premier compte (administrateur) sur `/setup`, ouverte **uniquement tant qu'aucun compte
+  n'existe** ; comptes suivants, changement de mot de passe et désactivation avec
+  `scripts/create_user.py` (mot de passe saisi au clavier, jamais en argument).
+
+**S2 – Jeton CSRF** : un jeton aléatoire par session, exigé par une dépendance globale
+(`verify_csrf`) sur tout `POST`/`PUT`/`PATCH`/`DELETE`, y compris `/login` et `/setup`. Il est
+lu dans le champ caché `csrf_token` (macro `{{ csrf_input() }}`, présente dans les 15
+formulaires POST et le bouton « Se déconnecter ») ou dans l'en-tête `X-CSRF-Token`, ajouté par
+`static/csrf.js` aux requêtes HTMX et `fetch` (chat). Le jeton est renouvelé à la connexion.
+Un test parcourt toutes les pages et vérifie que chaque formulaire POST porte le jeton.
+
+**Limites connues**
+- `AUTH_ENABLED=false` coupe connexion **et** CSRF (prévu pour les tests automatisés) : un
+  avertissement est journalisé au démarrage.
+- Pas de limitation du nombre d'essais de connexion (le hachage scrypt ralentit chaque essai) ;
+  pas encore de rôles : tout compte actif a tous les droits, `is_admin` est seulement affiché.
+- Session sans état côté serveur : « Se déconnecter » efface le cookie du navigateur, mais une
+  copie volée du cookie reste valable jusqu'à son expiration, sauf changement de mot de passe.
+- Les notes par agent (`property_notes`) existent en base mais l'interface utilise encore la
+  note partagée `properties.notes`.
+
 ## 3. Plan d'action proposé
 
 | Priorité | Action | Constat |
 |---|---|---|
-| 1 | Protection CSRF minimale sans dépendance : middleware qui refuse tout `POST` dont l'en-tête `Origin` (ou, à défaut, `Referer`) n'est pas l'hôte de l'application ; puis jeton CSRF dans les formulaires | S2 |
-| 2 | Authentification V4 sur la table `users` : mot de passe haché (argon2), cookie de session `HttpOnly`/`SameSite=Lax`, toutes les routes protégées | S1 |
+| ✅ | ~~Jeton CSRF sur tous les formulaires POST~~ (V4) | S2 |
+| ✅ | ~~Authentification sur la table `users`, cookie de session `HttpOnly`/`SameSite=Lax`, toutes les routes protégées~~ (V4) | S1 |
+| 1 | Limiter les essais de connexion (par adresse IP et par compte) ; journal des connexions | S1 |
+| 2 | Rôles (administrateur / agent) pour la configuration, la collecte Apify et les fusions | S1 |
 | 3 | Dev : publier PostgreSQL sur `127.0.0.1:5432:5432` et exiger `POSTGRES_PASSWORD` (`${POSTGRES_PASSWORD:?…}`) comme dans le compose utilisateur | S3 |
 | 4 | Retirer le repli FlareSolverr de `http_fetcher.py` (ou le garder sur une branche d'expérimentation), publier 8191 sur `127.0.0.1` uniquement | S4 |
 | 5 | Ajouter les attributs `integrity` + `crossorigin` aux scripts CDN, ou servir les fichiers depuis `web/static/` ; remplacer le Tailwind play CDN par un CSS compilé | S5 |

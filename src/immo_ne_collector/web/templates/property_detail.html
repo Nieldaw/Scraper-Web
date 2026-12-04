@@ -7,10 +7,12 @@
 
 {% call page_header(item.title or "Sans titre", item.address_full or [item.postal_code, item.city] | select | join(" ") or "Adresse inconnue") %}
   <form method="post" action="/properties/{{ item.id }}/processed">
+    {{ csrf_input() }}
     <input type="hidden" name="processed" value="{{ 0 if item.is_processed else 1 }}">
     {{ button("Marquer comme non traité" if item.is_processed else "Marquer comme traité", icon_name=None if item.is_processed else "check", tip=TIPS.btn_unprocessed if item.is_processed else TIPS.btn_processed) }}
   </form>
   <form method="post" action="/properties/{{ item.id }}/email">
+    {{ csrf_input() }}
     {{ button("Générer un email", icon_name="mail", tip=TIPS.btn_email) }}
   </form>
   {{ button("Créer un mandat depuis cette annonce", variant="primary", href="/mandates?from_property=" ~ item.id, icon_name="target", tip=TIPS.btn_mandate) }}
@@ -61,6 +63,7 @@
 <section class="notes-box {{ CARD }} space-y-4 p-6" id="notes">
   <h2 class="{{ H2 }} flex items-center gap-2">{{ icon("note") }}<span data-tippy-content="{{ TIPS.notes }}" tabindex="0">Mes notes</span></h2>
   <form method="post" action="/properties/{{ item.id }}/notes" class="notes-form space-y-3">
+    {{ csrf_input() }}
     <label for="notes-text" class="sr-only">Notes sur ce bien</label>
     <textarea id="notes-text" name="notes" rows="5" maxlength="{{ notes_max }}" class="{{ TEXTAREA }}" placeholder="Ex. : appelé l'agence le 3.12, visite possible le samedi matin…">{{ notes }}</textarea>
     <div class="flex flex-wrap items-center justify-between gap-3">

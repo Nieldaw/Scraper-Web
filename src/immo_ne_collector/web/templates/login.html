@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_components.html" import button, alert, CARD, H1, HINT, LABEL, INPUT with context %}
+{% block title %}{{ "Connexion" if mode == "login" else "Créer le premier compte" }} – {{ app_name }}{% endblock %}
+{% block content %}
+<section class="auth-page mx-auto w-full max-w-sm space-y-6 pt-8">
+  <div class="space-y-1 text-center">
+    <p class="text-sm font-medium text-muted">{{ app_name }}</p>
+    <h1 class="{{ H1 }}">{{ "Connexion" if mode == "login" else "Créer le premier compte" }}</h1>
+    {% if mode == "setup" %}<p class="{{ HINT }}">Aucun compte n'existe encore : ce compte sera administrateur. Les comptes des autres agents se créent ensuite avec <code>scripts/create_user.py</code>.</p>{% endif %}
+  </div>
+  {% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
+  <form method="post" action="/{{ mode }}{% if next %}?next={{ next | urlencode }}{% endif %}" class="auth-form {{ CARD }} space-y-5 p-6">
+    {{ csrf_input() }}
+    <div class="space-y-1.5">
+      <label for="email" class="{{ LABEL }}">Adresse e-mail</label>
+      <input id="email" name="email" type="email" value="{{ email or '' }}" required autofocus autocomplete="username" class="{{ INPUT }}">
+    </div>
+    {% if mode == "setup" %}
+    <div class="space-y-1.5">
+      <label for="display_name" class="{{ LABEL }}">Nom affiché <span class="text-muted">(facultatif)</span></label>
+      <input id="display_name" name="display_name" type="text" value="{{ display_name or '' }}" maxlength="200" autocomplete="name" class="{{ INPUT }}">
+    </div>
+    {% endif %}
+    <div class="space-y-1.5">
+      <label for="password" class="{{ LABEL }}">Mot de passe</label>
+      <input id="password" name="password" type="password" required {% if mode == "setup" %}minlength="{{ min_length }}" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %} class="{{ INPUT }}">
+      {% if mode == "setup" %}<p class="{{ HINT }}">{{ min_length }} caractères minimum.</p>{% endif %}
+    </div>
+    {% if mode == "setup" %}
+    <div class="space-y-1.5">
+      <label for="password_confirm" class="{{ LABEL }}">Confirmer le mot de passe</label>
+      <input id="password_confirm" name="password_confirm" type="password" required minlength="{{ min_length }}" autocomplete="new-password" class="{{ INPUT }}">
+    </div>
+    {% endif %}
+    {{ button("Se connecter" if mode == "login" else "Créer le compte", variant="primary", cls="auth-submit w-full justify-center") }}
+  </form>
+</section>
+{% endblock %}

@@ -1,9 +1,10 @@
 import asyncio
 import contextlib
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.engine import make_url
@@ -11,7 +12,14 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 
 from immo_ne_collector.api.routes import router
 from immo_ne_collector.config import get_settings
+from immo_ne_collector.web.auth_routes import router as auth_router
 from immo_ne_collector.web.routes import router as web_router
+from immo_ne_collector.web.security import (
+    CsrfError,
+    SessionAuthMiddleware,
+    csrf_error_response,
+    verify_csrf,
+)
 
 settings = get_settings()
 
@@ -31,7 +39,13 @@ async def lifespan(_app: FastAPI):
             await task
 
 
-app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+# verify_csrf : jeton CSRF exigé sur tout POST/PUT/PATCH/DELETE (web/security.py).
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    lifespan=lifespan,
+    dependencies=[Depends(verify_csrf)],
+)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "web" / "static"), name="static")
 app.include_router(router)
 
@@ -64,10 +78,24 @@ async def database_unavailable(request: Request, exc: Exception):
     )
 
 
+@app.exception_handler(CsrfError)
+async def csrf_refused(request: Request, _exc: CsrfError):
+    return csrf_error_response(request)
+
+
+# Connexion obligatoire (sauf /login, /setup, /health, /static) ; voir web/security.py.
+app.add_middleware(SessionAuthMiddleware, on_db_error=database_unavailable)
+if not settings.auth_enabled:
+    logging.getLogger(__name__).warning(
+        "AUTH_ENABLED=false : connexion et protection CSRF désactivées (tests uniquement)."
+    )
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "app": settings.app_name, "environment": settings.environment}
 
 
+app.include_router(auth_router)
 # Doit rester en dernier : contient la route fourre-tout /{slug} (pages « Bientôt disponible »).
 app.include_router(web_router)

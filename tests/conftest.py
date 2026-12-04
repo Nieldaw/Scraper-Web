@@ -48,6 +48,9 @@ os.environ["TELEGRAM_BOT_TOKEN"] = ""  # ni message Telegram réel
 os.environ["TELEGRAM_CHAT_ID"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""  # jamais d'appel réel à Claude (clé du .env ignorée)
 os.environ["APP_NAME"] = "Immo Collector"  # nom fixe, quel que soit le .env
+# Connexion et CSRF coupés pour les tests de pages ; tests/test_auth_csrf.py les réactive.
+os.environ["AUTH_ENABLED"] = "false"
+os.environ["SESSION_SECRET"] = "cle-de-test-uniquement"  # pas de data/session_secret écrit
 get_settings.cache_clear()
 
 from immo_ne_collector.db import AsyncSessionLocal, Base, engine  # noqa: E402

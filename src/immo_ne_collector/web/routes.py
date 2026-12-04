@@ -21,6 +21,7 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -115,6 +116,7 @@ from immo_ne_collector.services.scraping_manager import (
 )
 from immo_ne_collector.services.seller import seller_kind
 from immo_ne_collector.services.source_config import ROMANDY_CANTONS
+from immo_ne_collector.web.security import csrf_input, csrf_token_for
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -207,8 +209,25 @@ def theme_favicons() -> list[dict]:
     return links
 
 
+@pass_context
+def _csrf_input(ctx):
+    """``{{ csrf_input() }}`` : champ caché du jeton CSRF, dans chaque formulaire POST."""
+    return csrf_input(ctx["request"])
+
+
+@pass_context
+def _csrf_token(ctx):
+    return csrf_token_for(ctx["request"])
+
+
+@pass_context
+def _current_user(ctx):
+    return getattr(ctx["request"].state, "user", None)
+
+
 _settings = get_settings()
 templates.env.globals.update(
+    csrf_input=_csrf_input, csrf_token=_csrf_token, current_user=_current_user,
     app_name=display_name(_settings),
     app_logo_url=app_logo_url(_settings.app_logo),
     theme_logos=theme_logos(),

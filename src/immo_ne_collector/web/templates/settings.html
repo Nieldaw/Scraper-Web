@@ -11,6 +11,7 @@
 {% if error %}{% call alert("danger") %}{{ error }}{% endcall %}{% endif %}
 
 <form method="post" action="/settings" class="settings {{ CARD }} space-y-8 p-6">
+  {{ csrf_input() }}
   <fieldset class="space-y-3">
     <legend class="{{ H2 }} mb-3">Sources</legend>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -83,6 +84,7 @@
   {% endcall %}
   {% endif %}
   <form method="post" action="/settings/import" enctype="multipart/form-data" class="space-y-6">
+    {{ csrf_input() }}
     <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
       <div class="space-y-1.5">
         <label for="import-source" class="{{ LABEL }}">Source</label>
