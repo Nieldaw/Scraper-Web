@@ -74,7 +74,11 @@ async def _prepare_test_database() -> None:
     schema_engine = create_async_engine(TEST_DATABASE_URL)
     try:
         async with schema_engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
+            # Schéma recréé en entier (base `_test` uniquement) : `drop_all` ne connaît que les
+            # tables et contraintes du modèle actuel et bloque sur celles d'un ancien modèle
+            # (ex. clé étrangère properties.user_id retirée en V4).
+            await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+            await conn.execute(text("CREATE SCHEMA public"))
             await conn.run_sync(Base.metadata.create_all)
     finally:
         await schema_engine.dispose()

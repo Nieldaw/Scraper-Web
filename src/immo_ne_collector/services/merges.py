@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DateTime, Numeric, select, update
+from sqlalchemy import DateTime, Numeric, Uuid, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from immo_ne_collector.models import (
@@ -29,6 +29,7 @@ from immo_ne_collector.models import (
     MergeHistory,
     Property,
     PropertyHistory,
+    PropertyNote,
     SourceListing,
 )
 
@@ -84,7 +85,7 @@ def _from_json(snapshot: dict) -> dict:
                 value = datetime.fromisoformat(value)
             elif isinstance(column.type, Numeric) and column.type.asdecimal:  # pas Float
                 value = Decimal(value)
-            elif column.key == "id":
+            elif isinstance(column.type, Uuid):  # id et toute future colonne UUID
                 value = uuid.UUID(value)
         values[column.key] = value
     return values
@@ -124,6 +125,7 @@ async def merge_properties(
         "listings": await _ids(session, SourceListing, merge_id),
         "history": await _ids(session, PropertyHistory, merge_id),
         "drafts": await _ids(session, EmailDraft, merge_id),
+        "notes": await _ids(session, PropertyNote, merge_id),
     }
     entry = MergeHistory(
         kept_property_id=keep_id,
@@ -135,7 +137,7 @@ async def merge_properties(
         kept_before=_snapshot(kept, KEPT_FIELDS),
         moved=moved,
     )
-    for model in (SourceListing, PropertyHistory, EmailDraft):
+    for model in (SourceListing, PropertyHistory, EmailDraft, PropertyNote):
         await session.execute(
             update(model)
             .where(model.property_id == merge_id)
@@ -187,6 +189,7 @@ async def undo_last_merge(session: AsyncSession) -> MergeHistory:
         (SourceListing, entry.moved.get("listings", [])),
         (PropertyHistory, entry.moved.get("history", [])),
         (EmailDraft, entry.moved.get("drafts", [])),
+        (PropertyNote, entry.moved.get("notes", [])),  # absent des fusions d'avant V4
     )
     for model, ids in moves:
         if ids:

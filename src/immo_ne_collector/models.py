@@ -113,6 +113,30 @@ class ApifyUsage(Base):
     items: Mapped[int | None] = mapped_column(Integer)  # annonces reçues du dataset
 
 
+class PropertyNote(Base):
+    """Note d'un agent sur un bien (V4) : plusieurs agents peuvent annoter le même bien.
+
+    ``user_id`` NULL : note d'un compte supprimé (ON DELETE SET NULL, la note est gardée).
+    Suit le bien lors d'une fusion de doublons, et revient avec lui si la fusion est annulée.
+    La colonne historique ``properties.notes`` (note partagée, d'avant les comptes) est inchangée.
+    """
+
+    __tablename__ = "property_notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    property_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    note_text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
 class EmailDraftStatus(StrEnum):
     DRAFT = "draft"  # généré, à relire
     VALIDATED = "validated"  # relu et approuvé à la main
