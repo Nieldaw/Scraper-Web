@@ -6,6 +6,7 @@ from typing import Literal
 import unicodedata
 
 from immo_ne_collector.models import Property
+from immo_ne_collector.services.npa_cantons import canton_for_postal_code
 
 def normalize_text(value: str | None) -> str:
     text = (value or "").strip().lower()
@@ -657,21 +658,14 @@ _CANTON_CITY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "VS": ("sion", "sierre", "martigny", "monthey", "verbier", "crans-montana", "visp", "brig"),
 }
 
-# Table MVP volontairement non exhaustive, utilisée en fallback prudent.
-_CANTON_POSTAL_PREFIXES: dict[str, tuple[str, ...]] = {
-    "GE": ("12",),
-    "VD": ("10", "11", "13", "14"),
-    "NE": ("20", "21", "22", "23", "24"),
-    "JU": ("27", "28", "29"),
-    "FR": ("16", "17"),
-    "VS": ("19", "39"),
-}
+# Canton d'un NPA : Répertoire officiel des localités (swisstopo), voir services/npa_cantons.py.
+# L'ancienne table à deux chiffres (ex. « 18 » absent : Vevey, Montreux, Aigle, Monthey) laissait
+# beaucoup d'annonces en « unknown » et classait mal les NPA frontaliers (25xx, 26xx = BE).
 
 
 def _build_canton_matcher(canton: str) -> Callable[[str, str | None, str | None], bool]:
     own_tokens = tuple(normalize_text(token) for token in _CANTON_URL_TOKENS[canton])
     own_keywords = tuple(normalize_text(keyword) for keyword in _CANTON_CITY_KEYWORDS[canton])
-    own_postal_prefixes = _CANTON_POSTAL_PREFIXES[canton]
 
     other_tokens: list[str] = []
     for other_canton, tokens in _CANTON_URL_TOKENS.items():
@@ -691,6 +685,11 @@ def _build_canton_matcher(canton: str) -> Callable[[str, str | None, str | None]
         if any(token and token in normalized_url for token in other_tokens):
             return False
 
+        # NPA officiel : réponse définitive quand il est connu (y compris hors Romandie).
+        postal_canton = canton_for_postal_code(postal_code, city)
+        if postal_canton is not None:
+            return postal_canton == canton
+
         if normalized_url and any(keyword and keyword in normalized_url for keyword in own_keywords):
             return True
 
@@ -699,11 +698,6 @@ def _build_canton_matcher(canton: str) -> Callable[[str, str | None, str | None]
 
         if normalized_city and any(keyword in normalized_city for keyword in own_keywords):
             return True
-
-        cleaned_postal = (postal_code or "").strip()
-        if cleaned_postal.isdigit() and len(cleaned_postal) >= 2:
-            if cleaned_postal.startswith(own_postal_prefixes):
-                return True
 
         return False
 
@@ -741,7 +735,6 @@ def infer_detected_canton(
 ) -> tuple[DetectedCanton, str]:
     normalized_url = normalize_text(url)
     normalized_city = normalize_text(city)
-    cleaned_postal = (postal_code or "").strip()
 
     url_matches: list[str] = []
     for canton, tokens in _CANTON_URL_TOKENS.items():
@@ -750,6 +743,15 @@ def infer_detected_canton(
             url_matches.append(canton)
     if len(url_matches) == 1:
         return normalize_detected_canton(url_matches[0]), "url"
+
+    # NPA officiel (swisstopo) : plus fiable que les mots-clés de localité, cherchés par
+    # sous-chaîne. Un NPA hors Romandie (ex. 2502 Bienne) donne « unknown » sans repli sur le
+    # canton de la source : l'annonce est écartée par le filtre strict.
+    postal_canton = canton_for_postal_code(postal_code, city)
+    if postal_canton is not None:
+        if postal_canton in ROMANDY_CANTONS:
+            return normalize_detected_canton(postal_canton), "postal_code"
+        return "unknown", "postal_code_outside_romandy"
 
     # Fallback URL inference based on city keywords embedded in slugs.
     url_keyword_matches: list[str] = []
@@ -775,15 +777,6 @@ def infer_detected_canton(
             city_matches.append(canton)
     if len(city_matches) == 1:
         return normalize_detected_canton(city_matches[0]), "city"
-
-    if cleaned_postal.isdigit():
-        postal_matches = [
-            canton
-            for canton, prefixes in _CANTON_POSTAL_PREFIXES.items()
-            if any(cleaned_postal.startswith(prefix) for prefix in prefixes)
-        ]
-        if len(postal_matches) == 1:
-            return normalize_detected_canton(postal_matches[0]), "postal_code"
 
     fallback = normalize_detected_canton(fallback_canton)
     if fallback != "unknown":
