@@ -20,7 +20,7 @@
   <div class="space-y-1.5">
     <label for="collect_time" class="{{ LABEL }}" data-tippy-content="{{ TIPS.pref_collect_time }}">Heure de la collecte automatique</label>
     <input id="collect_time" name="collect_time" type="time" value="{{ prefs.collect_time or '' }}" class="{{ INPUT }}">
-    <p class="{{ HINT }}">Chaque jour : collecte Anibis, Lookmove et RealAdvisor (toute la Romandie), puis rafraîchissement de tous les biens. Vide = désactivée.{% if prefs.last_scheduled_run_on %} Dernière : {{ prefs.last_scheduled_run_on.strftime("%d.%m.%Y") }}.{% endif %}</p>
+    <p class="{{ HINT }}">Chaque jour : collecte Anibis, Lookmove, RealAdvisor et Immostreet (toute la Romandie), puis rafraîchissement de tous les biens. Vide = désactivée.{% if prefs.last_scheduled_run_on %} Dernière : {{ prefs.last_scheduled_run_on.strftime("%d.%m.%Y") }}.{% endif %}</p>
   </div>
   <div class="space-y-1.5">
     <label for="notification_email" class="{{ LABEL }}" data-tippy-content="{{ TIPS.pref_notification_email }}">E-mail de notification</label>

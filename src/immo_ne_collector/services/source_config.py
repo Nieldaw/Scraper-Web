@@ -236,7 +236,41 @@ def _comparis_config(canton: str) -> SourceCantonConfig:
     )
 
 
+def _immostreet_config(canton: str) -> SourceCantonConfig:
+    base = "https://www.immostreet.ch/fr/acheter"
+    slug = _CANTON_SLUGS[canton]
+    return SourceCantonConfig(
+        source="immostreet",
+        canton=canton,
+        url=f"{base}/appartement/canton-{slug}",
+        enabled=True,
+        urls=(
+            SourceUrlConfig(url=f"{base}/appartement/canton-{slug}", url_kind="appartement"),
+            SourceUrlConfig(url=f"{base}/maison/canton-{slug}", url_kind="maison"),
+        ),
+        note=(
+            "Portail satellite SMG (annonces Homegate/ImmoScout24), robots.txt OK, pagination "
+            "?pageNum=N (20 annonces/page). URL enregistrée = lien canonique Homegate/ImmoScout24."
+        ),
+    )
+
+
+def _newhome_config(canton: str) -> SourceCantonConfig:
+    return SourceCantonConfig(
+        source="newhome",
+        canton=canton,
+        url=None,
+        enabled=False,
+        note=(
+            "Newhome est protégé par Cloudflare (HTTP 403 + challenge « Just a moment… » dès la "
+            "page d'accueil) : pas de collecte native sans contournement."
+        ),
+    )
+
+
 _REALADVISOR_CONFIGS = {canton: _realadvisor_config(canton) for canton in _CANTON_SLUGS}
+_IMMOSTREET_CONFIGS = {canton: _immostreet_config(canton) for canton in _CANTON_SLUGS}
+_NEWHOME_CONFIGS = {canton: _newhome_config(canton) for canton in _CANTON_SLUGS}
 _IMMOBILIER_CH_CONFIGS = {canton: _immobilier_ch_config(canton) for canton in _CANTON_SLUGS}
 _COMPARIS_CONFIGS = {canton: _comparis_config(canton) for canton in _CANTON_SLUGS}
 
@@ -578,6 +612,8 @@ SALE_SOURCE_CANTON_CONFIGS: dict[str, dict[str, SourceCantonConfig]] = {
     "realadvisor": _REALADVISOR_CONFIGS,
     "immobilier_ch": _IMMOBILIER_CH_CONFIGS,
     "comparis": _COMPARIS_CONFIGS,
+    "immostreet": _IMMOSTREET_CONFIGS,
+    "newhome": _NEWHOME_CONFIGS,
 }
 
 SUPPORTED_SOURCES: tuple[str, ...] = tuple(SALE_SOURCE_CANTON_CONFIGS.keys())

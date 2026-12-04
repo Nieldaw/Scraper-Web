@@ -35,6 +35,12 @@ from immo_ne_collector.scrapers.immobilier_ch import (
     ImmobilierChParseError,
     count_cards,
 )
+from immo_ne_collector.scrapers.immostreet import PAGE_SIZE as IMMOSTREET_PAGE_SIZE
+from immo_ne_collector.scrapers.immostreet import (
+    ImmostreetCachedHtmlScraper,
+    ImmostreetParseError,
+)
+from immo_ne_collector.scrapers.immostreet import count_cards as immostreet_count_cards
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper, LookmoveParseError
 from immo_ne_collector.scrapers.polite_fetch import (
     AntiBotChallengeError,
@@ -69,7 +75,7 @@ from immo_ne_collector.services.source_config import (
 
 MAX_ALLOWED_PAGES = 10
 # Sources natives v5 : fetch « poli » (robots.txt vérifié, UA honnête, arrêt sur anti-bot).
-POLITE_SOURCES = ("realadvisor", "immobilier_ch")
+POLITE_SOURCES = ("realadvisor", "immobilier_ch", "immostreet")
 # Un limiteur par source, partagé entre cantons et chemins (sinon les URLs d'un même site
 # s'enchaîneraient sans pause : _run_canton n'attend pas entre deux URLs).
 _POLITE_LIMITERS: dict[str, RateLimiter] = {}
@@ -124,6 +130,11 @@ def _build_polite_page_urls(source: str, base_url: str, max_pages: int) -> list[
     if source == "immobilier_ch":
         base = base_url.rstrip("/")
         return [f"{base}/page-{page}" for page in range(1, max_pages + 1)]
+    if source == "immostreet":
+        return [base_url] + [
+            _set_query_param(base_url, key="pageNum", value=str(page))
+            for page in range(2, max_pages + 1)
+        ]
     # RealAdvisor : « ?page= » est interdit par robots.txt → 1 page par chemin configuré.
     return [base_url]
 
@@ -215,7 +226,8 @@ def _build_parser() -> argparse.ArgumentParser:
         default="anibis,lookmove",
         help=(
             "Liste de sources séparées par des virgules "
-            "(anibis,lookmove,realadvisor,immobilier_ch,homegate,immoscout,comparis)."
+            "(anibis,lookmove,realadvisor,immostreet,immobilier_ch,homegate,immoscout,comparis,"
+            "newhome)."
         ),
     )
     parser.add_argument("--max-pages", type=int, default=1, help="Nombre maximum de pages (défaut: 1).")
@@ -584,10 +596,14 @@ async def _fetch_polite_pages(
                 f"HTTP status={result.status_code} size={result.size_bytes} path={path}"
             )
         cache_paths.append(path)
-        if source == "immobilier_ch" and index < len(page_urls):
-            cards = count_cards(path.read_text(encoding="utf-8", errors="replace"))
-            if cards < IMMOBILIER_CH_PAGE_SIZE:
-                notes.append(f"[immobilier_ch] dernière page atteinte ({index}).")
+        last_page_rules = {
+            "immobilier_ch": (count_cards, IMMOBILIER_CH_PAGE_SIZE),
+            "immostreet": (immostreet_count_cards, IMMOSTREET_PAGE_SIZE),
+        }
+        if source in last_page_rules and index < len(page_urls):
+            counter, page_size = last_page_rules[source]
+            if counter(path.read_text(encoding="utf-8", errors="replace")) < page_size:
+                notes.append(f"[{source}] dernière page atteinte ({index}).")
                 break
     return cache_paths, fetched, from_cache, notes, status, stopped_at, reason
 
@@ -626,6 +642,7 @@ async def _collect_source(
         "immoscout": ImmoscoutCachedHtmlScraper,
         "realadvisor": RealAdvisorCachedHtmlScraper,
         "immobilier_ch": ImmobilierChCachedHtmlScraper,
+        "immostreet": ImmostreetCachedHtmlScraper,
     }
     parse_error_cls_by_source = {
         "anibis": AnibisParseError,
@@ -634,6 +651,7 @@ async def _collect_source(
         "immoscout": ImmoscoutParseError,
         "realadvisor": RealAdvisorParseError,
         "immobilier_ch": ImmobilierChParseError,
+        "immostreet": ImmostreetParseError,
     }
     scraper_cls = scraper_cls_by_source[source]
     parse_error_cls = parse_error_cls_by_source[source]
@@ -894,8 +912,8 @@ async def _run_canton(
                 if source == "homegate"
                 else "IMMOSCOUT_DISABLED_VALIDATION_REQUIRED"
                 if source == "immoscout"
-                else "COMPARIS_DISABLED_ANTI_BOT"
-                if source == "comparis"
+                else "ANTI_BOT_SOURCE_DISABLED"
+                if source in {"comparis", "newhome"}
                 else "SOURCE_DISABLED"
             )
             if not source_urls:

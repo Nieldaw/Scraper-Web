@@ -20,12 +20,14 @@ Ce document centralise le statut operationnel des sources du projet en mode MVP 
 | Homegate | GE, VD, NE, JU, FR, VS (`residential` + `land`) | residential + terrains | **DISABLED** | Risque anti-bot/Cloudflare en fetch HTTP simple. Parser local-only pret sur cache HTML. |
 | ImmoScout | GE, VD, NE, JU, FR, VS (`residential` + `land`) | residential + terrains | **DISABLED** | URLs manuelles configurees; activation reportee tant que validation reseau prudente anti-bot non terminee. |
 | RealAdvisor | GE, VD, NE, JU, FR, VS (`all` + `appartement` + `maison`) | tous types vente | **ACTIF** (natif, v5) | Pages `/fr/acheter/canton-<x>[/<type>]` autorisees par robots.txt, UA honnete. **1 page par chemin** : `?page=` et l'API `/api/listings` sont interdits par robots.txt (le `Disallow: /` final ne laisse que des chemins listes). ≈ 50 annonces distinctes par canton et par jour. |
+| Immostreet | GE, VD, NE, JU, FR, VS (`appartement` + `maison`) | appartements, maisons | **ACTIF** (natif, v5) | Portail satellite du groupe SMG : memes annonces que Homegate/ImmoScout24 (lien canonique `homegate.ch/acheter/<id>` enregistre comme URL, d'ou rapprochement avec `homegate_apify`). robots.txt n'interdit que `/wp-admin/`, aucun challenge pour un robot identifie. Pagination `?pageNum=N`, 20 annonces/page, arret a la derniere page. Test reel NE : 77 annonces distinctes en 4 requetes. |
+| Newhome | — | — | **DISABLED** | Cloudflare : HTTP 403 + challenge « Just a moment… » des la page d'accueil. Pas de natif, pas d'acteur Apify configure. |
 | Immobilier.ch | GE, VD, NE, JU, FR, VS | appartements, maisons | **BLOQUE** (parser pret) | robots.txt permissif mais AWS WAF Bot Control : challenge HTTP 202 (`x-amzn-waf-action`) des que le client s'identifie comme robot. Arret propre (WARNING `ANTI_BOT_CHALLENGE`), pas de contournement. Import manuel HTML (liste ou fiche, JSON-LD) disponible. Acteur Apify prepare, CLI seulement : `collect_apify_to_db.py --platform immobilier_ch` (`lexis-solutions/immobilier-ch-scraper`, ≈ 0.01 $/annonce). |
 | Comparis | GE, VD, NE, JU, FR, VS | tous types vente | **EN TEST via Apify** | DataDome : HTTP 403 + captcha des la 1re requete, pas de natif. Acteur `memo23/comparis-ch-scraper` (`APIFY_COMPARIS_ACTOR_ID`), `enrichEmails=false`, URLs de recherche vente (`DealType` 20) a valider au 1er essai (`--dry-run --max-items 5`). Selectionnable sur /settings (badge « via Apify »). |
 
 ## Comportement audit attendu
 
-- `anibis,lookmove,realadvisor`: **PASS** attendu sur collecte/caches valides.
+- `anibis,lookmove,realadvisor,immostreet`: **PASS** attendu sur collecte/caches valides.
 - `immobilier_ch`: **WARNING** (`ANTI_BOT_CHALLENGE`) tant que le WAF bloque les robots identifies.
 - `homegate,immoscout` (disabled): **WARNING** attendu, pas FAIL.
 - FAIL reserve aux erreurs critiques (ex: hors-canton dans exports by_canton, erreurs hard non recuperables).

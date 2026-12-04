@@ -3,7 +3,7 @@
 Tant que l'application tourne (dans Docker, elle redémarre avec le PC), une tâche de fond
 regarde chaque minute si l'heure est passée et si la collecte du jour n'a pas encore eu lieu.
 Elle lance alors la même collecte que le bouton « Lancer la collecte », avec des réglages
-prudents : Anibis, Lookmove et RealAdvisor (pas d'Apify, payant), toute la Romandie, 3 pages par site et canton,
+prudents : Anibis, Lookmove, RealAdvisor et Immostreet (pas d'Apify, payant), toute la Romandie, 3 pages par site et canton,
 puis le rafraîchissement de tous les biens existants (``scripts/daily_update.py`` : fiches Anibis
 relues, 1 requête/s, arrêt sur blocage). Le Planificateur de tâches Windows n'est plus nécessaire.
 Un PC éteint à l'heure prévue rattrape la collecte au démarrage, le jour même.

@@ -357,3 +357,63 @@ def test_realadvisor_single_page_per_path():
     module = _load_collect_script()
     base = "https://realadvisor.ch/fr/acheter/canton-vaud"
     assert module._build_polite_page_urls("realadvisor", base, 5) == [base]
+
+
+# --- Immostreet (lot 1) et Newhome --------------------------------------------------------------
+
+
+def _immostreet_listings():
+    from immo_ne_collector.scrapers.immostreet import ImmostreetCachedHtmlScraper
+
+    path = FIXTURES / "immostreet_sample_listing_page.html"
+    return ImmostreetCachedHtmlScraper(html_path=path).parse_html(path.read_text())
+
+
+def test_immostreet_parses_bookmark_json_and_attributes():
+    first, second = _immostreet_listings()
+    # URL canonique Homegate / ImmoScout24, sans paramètres de suivi.
+    assert first.url == "https://www.homegate.ch/acheter/4000000001"
+    assert second.url == "https://www.immoscout24.ch/acheter/4000000002"
+    assert first.source_listing_id == "4000000001"
+    assert first.title == "Duplex 5.5 pièces avec jardin - Bevaix | Lot A"  # alt complet
+    assert first.price_raw == "CHF 1250000"
+    assert first.rooms_raw == "5.5 pièces"
+    assert first.living_area_raw == "150 m²"
+    assert first.address_raw == "Chemin du Test 12"
+    assert (first.postal_code_raw, first.city_raw) == ("2022", "Bevaix")
+    assert first.property_type == "maison"
+    assert first.raw_data["transaction_type"] == "sale"
+    assert first.raw_data["detected_canton"] == "NE"
+    assert first.raw_data["origin_platform"] == "homegate"
+    assert second.raw_data["origin_platform"] == "immoscout"
+    assert second.address_raw is None  # « headline » vide : pas d'adresse
+    assert second.property_type == "appartement"
+
+
+def test_immostreet_empty_page_beyond_last():
+    from immo_ne_collector.scrapers.immostreet import ImmostreetCachedHtmlScraper
+
+    html = "<html><body><h1>Page 40 - Appartement vendre: Neuchâtel</h1></body></html>"
+    assert ImmostreetCachedHtmlScraper(html_path=Path("x.html")).parse_html(html) == []
+
+
+def test_immostreet_config_and_pagination():
+    module = _load_collect_script()
+    urls = get_sale_source_urls(source="immostreet", canton="GE")
+    assert [u.url_kind for u in urls] == ["appartement", "maison"]
+    base = urls[0].url
+    assert module._build_polite_page_urls("immostreet", base, 3) == [
+        base,
+        f"{base}?pageNum=2",
+        f"{base}?pageNum=3",
+    ]
+
+
+def test_immostreet_urls_allowed_by_its_robots_txt():
+    rules = RobotsRules.parse("User-agent: *\nDisallow: /wp-admin/\nDisallow: /wp-login.php\n")
+    assert rules.is_allowed("https://www.immostreet.ch/fr/acheter/maison/canton-vaud?pageNum=2")
+
+
+def test_newhome_disabled_cloudflare():
+    config = get_sale_source_config(source="newhome", canton="NE")
+    assert not config.enabled and "Cloudflare" in config.note

@@ -121,7 +121,7 @@ TOOLTIPS: dict[str, str] = {
     "ses brouillons et ses notes. L'autre fiche disparaît. Annulable avec « Annuler la dernière fusion ».",
     "dup_undo": "Sépare de nouveau les deux biens de la dernière fusion, exactement comme avant.",
     "pref_collect_time": "Chaque jour à cette heure, l'application lance seule une collecte "
-    "(Anibis, Lookmove et RealAdvisor, toute la Romandie, 3 pages), puis rafraîchit tous les biens. "
+    "(Anibis, Lookmove, RealAdvisor et Immostreet, toute la Romandie, 3 pages), puis rafraîchit tous les biens. "
     "Elle doit être démarrée ; si le PC était "
     "éteint, la collecte est rattrapée au démarrage, le jour même.",
     "pref_notification_email": "Après chaque collecte, cette adresse reçoit le résumé des nouveaux "
@@ -182,7 +182,8 @@ TOOLTIPS: dict[str, str] = {
     "src_FAIL": "Source en échec pour ce canton (voir la cause ci-dessous).",
     "btn_new_run": "Ouvre la Configuration pour lancer une nouvelle collecte.",
     "btn_launch": "Démarre la collecte en arrière-plan avec les sources, cantons et limites "
-    "choisis : Anibis, Lookmove et RealAdvisor en direct, Homegate et ImmoScout24 via Apify. "
+    "choisis : Anibis, Lookmove, RealAdvisor et Immostreet en direct ; Homegate, ImmoScout24 "
+    "et Comparis via Apify. "
     "Une seule collecte à la fois.",
     "btn_upload": "Analyse une page de résultats enregistrée depuis votre navigateur (Ctrl+S). "
     "Seules les ventes du canton choisi sont gardées.",

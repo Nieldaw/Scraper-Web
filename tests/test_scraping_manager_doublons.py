@@ -92,7 +92,7 @@ async def test_collecte_planifiee_enchaine_collecte_rafraichissement_et_notifica
     await scraping_manager._task
     text = log.read_text(encoding="utf-8")
     assert (
-        text.index("Scrapers natifs (anibis, lookmove, realadvisor) ok")
+        text.index("Scrapers natifs (anibis, lookmove, realadvisor, immostreet) ok")
         < text.index("Rafraîchissement des biens existants ok")
         < text.index("Notification : no_recipient")
     )

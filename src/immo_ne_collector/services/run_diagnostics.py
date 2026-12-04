@@ -13,6 +13,8 @@ SOURCE_LABELS = {
     "realadvisor": "RealAdvisor",
     "immobilier_ch": "Immobilier.ch",
     "comparis": "Comparis",
+    "immostreet": "Immostreet",
+    "newhome": "Newhome",
 }
 
 _BLOCK_HINT = (
