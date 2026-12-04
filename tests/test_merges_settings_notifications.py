@@ -296,7 +296,7 @@ async def test_planificateur_lance_la_collecte_une_seule_fois(monkeypatch):
     assert not await scheduler.run_if_due(at + timedelta(hours=2))
     assert len(launched) == 1
     request = launched[0]
-    assert request.sources == ["anibis", "lookmove"]  # jamais Apify (payant) en automatique
+    assert request.sources == ["anibis", "lookmove", "realadvisor"]  # jamais Apify (payant) en automatique
     assert request.cantons == ["GE", "VD", "NE", "JU", "FR", "VS"] and request.max_pages == 3
     assert request.refresh_after  # puis rafraîchissement de tous les biens (daily_update.py)
     async with AsyncSessionLocal() as session:

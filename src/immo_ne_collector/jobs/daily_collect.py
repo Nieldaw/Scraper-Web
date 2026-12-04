@@ -5,7 +5,7 @@ La logique de collecte vit dans `scripts/collect_sale_by_canton.py` (fetch prude
 parsing, filtre canton, persistance). Ce job la reutilise telle quelle pour ne pas la dupliquer.
 
 Usage:
-    python -m immo_ne_collector.jobs.daily_collect                # Romandie, anibis+lookmove
+    python -m immo_ne_collector.jobs.daily_collect                # Romandie, anibis+lookmove (défaut du script)
     python -m immo_ne_collector.jobs.daily_collect --canton NE --max-pages 2 --no-export
 Les options sont celles de `scripts/collect_sale_by_canton.py`.
 """

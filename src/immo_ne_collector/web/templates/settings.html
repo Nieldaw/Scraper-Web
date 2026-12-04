@@ -24,7 +24,9 @@
       </label>
     {% endfor %}
     {% for key, label in disabled_sources.items() %}
-      <label class="flex items-start gap-3 rounded-lg border border-border p-4 opacity-50 cursor-not-allowed"><input type="checkbox" class="{{ CHECKBOX }} mt-0.5" disabled> <span class="text-sm text-muted">{{ label }}</span></label>
+      <label class="flex items-start gap-3 rounded-lg border border-border p-4 cursor-not-allowed"><input type="checkbox" class="{{ CHECKBOX }} mt-0.5 opacity-50" disabled>
+        <span class="space-y-1"><span class="flex flex-wrap items-center gap-2 text-sm font-medium text-muted">{{ label }} {{ badge("indisponible", "warning", focusable=False) }}</span>
+          {% if source_notes.get(key) %}<span class="block {{ HINT }}">{{ source_notes[key] }}</span>{% endif %}</span></label>
     {% endfor %}
     </div>
   </fieldset>
@@ -68,7 +70,7 @@
 <section class="settings {{ CARD }} space-y-6 p-6" id="import-html">
   <div class="space-y-1">
     <h2 class="{{ H2 }}">Importer une page HTML</h2>
-    <p class="max-w-3xl text-sm leading-relaxed text-muted">Pour un site que la collecte automatique ne peut pas lire (Homegate, ImmoScout24…) :
+    <p class="max-w-3xl text-sm leading-relaxed text-muted">Pour un site que la collecte automatique ne peut pas lire (Homegate, ImmoScout24, Immobilier.ch…) :
       ouvrez la page de résultats dans votre navigateur, affichez les annonces, enregistrez la page
       (<kbd class="rounded-md border border-border bg-surface-2 px-1 text-xs">Ctrl</kbd>+<kbd class="rounded-md border border-border bg-surface-2 px-1 text-xs">S</kbd>) puis envoyez le fichier ici.</p>
   </div>

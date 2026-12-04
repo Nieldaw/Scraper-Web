@@ -149,7 +149,12 @@ async def test_settings_form_renders(client, monkeypatch):
     # Homegate / ImmoScout24 activables (via Apify) et cochés quand Apify est prêt.
     assert 'name="sources" value="homegate" checked' in r.text
     assert 'name="sources" value="immoscout" checked' in r.text
-    assert "disabled>" not in r.text.split('action="/settings"')[1].split("</form>")[0]
+    assert 'name="sources" value="realadvisor" checked' in r.text
+    form = r.text.split('action="/settings"')[1].split("</form>")[0]
+    # Seules Immobilier.ch et Comparis (anti-bot) sont grisées, avec leur raison affichée.
+    assert form.count("disabled>") == 2
+    assert "Immobilier.ch" in form and "AWS WAF" in form
+    assert "Comparis" in form and "DataDome" in form
 
 
 @pytest.mark.db

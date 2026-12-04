@@ -12,7 +12,9 @@ from immo_ne_collector.scrapers.anibis import AnibisCachedHtmlScraper
 from immo_ne_collector.scrapers.base import BaseScraper
 from immo_ne_collector.scrapers.homegate import HomegateCachedHtmlScraper
 from immo_ne_collector.scrapers.immoscout import ImmoscoutCachedHtmlScraper
+from immo_ne_collector.scrapers.immobilier_ch import ImmobilierChCachedHtmlScraper
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper
+from immo_ne_collector.scrapers.realadvisor import RealAdvisorCachedHtmlScraper
 from immo_ne_collector.services.anibis_filters import filter_collection_batch
 from immo_ne_collector.services.collection import collect_and_normalize
 from immo_ne_collector.services.persistence import persist_collection_batch
@@ -24,6 +26,8 @@ IMPORT_SOURCES: dict[str, str] = {
     "immoscout": "ImmoScout24",
     "anibis": "Anibis",
     "lookmove": "Lookmove",
+    "immobilier_ch": "Immobilier.ch",
+    "realadvisor": "RealAdvisor",
 }
 CACHE_DIR = Path("data/cache/html")
 
@@ -51,6 +55,10 @@ def _scraper_for(source: str, path: Path) -> BaseScraper:
         return ImmoscoutCachedHtmlScraper(html_path=path, source=name)
     if source == "anibis":
         return AnibisCachedHtmlScraper(html_path=path, source=name)
+    if source == "immobilier_ch":
+        return ImmobilierChCachedHtmlScraper(html_path=path, source=name)
+    if source == "realadvisor":
+        return RealAdvisorCachedHtmlScraper(html_path=path, source=name)
     return LookmoveCachedHtmlScraper(html_path=path, source=name)
 
 

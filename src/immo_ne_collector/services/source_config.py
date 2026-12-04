@@ -169,6 +169,78 @@ class SourceCantonConfig:
     note: str | None = None
 
 
+# --- Sources ajoutées en v5 (scrapers natifs, robots.txt respecté) ----------------------------
+# Slug de canton commun aux deux sites (RealAdvisor le préfixe de « canton- »).
+_CANTON_SLUGS: dict[str, str] = {
+    "GE": "geneve",
+    "VD": "vaud",
+    "NE": "neuchatel",
+    "JU": "jura",
+    "FR": "fribourg",
+    "VS": "valais",
+}
+
+# RealAdvisor : seule la 1re page de chaque chemin est lue (la pagination « ?page= » est
+# interdite par robots.txt) ; on multiplie donc les chemins autorisés :
+# canton entier, appartements, maisons.
+REALADVISOR_URL_KINDS: tuple[tuple[str, str], ...] = (
+    ("all", ""),
+    ("appartement", "/appartement"),
+    ("maison", "/maison"),
+)
+
+
+def _realadvisor_config(canton: str) -> SourceCantonConfig:
+    base = f"https://realadvisor.ch/fr/acheter/canton-{_CANTON_SLUGS[canton]}"
+    return SourceCantonConfig(
+        source="realadvisor",
+        canton=canton,
+        url=base,
+        enabled=True,
+        urls=tuple(
+            SourceUrlConfig(url=base + suffix, url_kind=kind)
+            for kind, suffix in REALADVISOR_URL_KINDS
+        ),
+        note=(
+            "Pages publiques « acheter » (robots.txt OK, sans paramètre). 1 page par chemin : la "
+            "pagination ?page= et l'API /api/listings sont interdites par robots.txt."
+        ),
+    )
+
+
+def _immobilier_ch_config(canton: str) -> SourceCantonConfig:
+    return SourceCantonConfig(
+        source="immobilier_ch",
+        canton=canton,
+        url=f"https://www.immobilier.ch/fr/acheter/appartement-maison/{_CANTON_SLUGS[canton]}",
+        enabled=True,
+        note=(
+            "Pagination /page-N (24 annonces/page). Protégé par AWS WAF : avec l'User-Agent "
+            "honnête du projet le site répond par un challenge (HTTP 202) et la source s'arrête sans "
+            "contournement. Import manuel d'une page enregistrée possible."
+        ),
+    )
+
+
+def _comparis_config(canton: str) -> SourceCantonConfig:
+    return SourceCantonConfig(
+        source="comparis",
+        canton=canton,
+        url=None,
+        enabled=False,
+        note=(
+            "Comparis est protégé par DataDome (HTTP 403 + captcha dès la 1re requête, même sur "
+            "les pages de résultats autorisées par robots.txt) : pas de collecte native sans "
+            "contournement. Apify en dernier recours."
+        ),
+    )
+
+
+_REALADVISOR_CONFIGS = {canton: _realadvisor_config(canton) for canton in _CANTON_SLUGS}
+_IMMOBILIER_CH_CONFIGS = {canton: _immobilier_ch_config(canton) for canton in _CANTON_SLUGS}
+_COMPARIS_CONFIGS = {canton: _comparis_config(canton) for canton in _CANTON_SLUGS}
+
+
 # Anibis: URLs validées en mode prudent pour GE, VD, NE, JU, FR, VS.
 SALE_SOURCE_CANTON_CONFIGS: dict[str, dict[str, SourceCantonConfig]] = {
     "anibis": {
@@ -503,6 +575,9 @@ SALE_SOURCE_CANTON_CONFIGS: dict[str, dict[str, SourceCantonConfig]] = {
             ),
         ),
     },
+    "realadvisor": _REALADVISOR_CONFIGS,
+    "immobilier_ch": _IMMOBILIER_CH_CONFIGS,
+    "comparis": _COMPARIS_CONFIGS,
 }
 
 SUPPORTED_SOURCES: tuple[str, ...] = tuple(SALE_SOURCE_CANTON_CONFIGS.keys())

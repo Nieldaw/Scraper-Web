@@ -2,7 +2,7 @@
 
 L'utilisateur coche des sources ; le gestionnaire choisit le moyen de collecte de chacune :
 
-- **Anibis, Lookmove** → scrapers natifs (``python -m immo_ne_collector.jobs.daily_collect``) ;
+- **Anibis, Lookmove, RealAdvisor** → scrapers natifs (``python -m immo_ne_collector.jobs.daily_collect``) ;
 - **Homegate, ImmoScout24** → acteur Apify (``scripts/collect_apify_to_db.py --platform …``).
   Leur accès direct est bloqué par une protection anti-bot ; on ne la contourne pas, on passe
   par Apify (service payant, coût enregistré dans ``apify_usage``).
@@ -38,7 +38,7 @@ from immo_ne_collector.services.collection_jobs import (
     running_collection,
 )
 
-NATIVE_SOURCES = ("anibis", "lookmove")
+NATIVE_SOURCES = ("anibis", "lookmove", "realadvisor")
 APIFY_SOURCES = ("homegate", "immoscout")
 APIFY_DEFAULT_ITEMS = 20  # annonces par canton si « Annonces max » est vide
 APIFY_MAX_ITEMS = 100  # = MAX_ITEMS_CAP du script : pas de collecte de masse (et coût maîtrisé)

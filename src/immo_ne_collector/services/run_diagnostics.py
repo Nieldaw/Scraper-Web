@@ -10,6 +10,9 @@ SOURCE_LABELS = {
     "lookmove": "Lookmove",
     "homegate": "Homegate",
     "immoscout": "ImmoScout24",
+    "realadvisor": "RealAdvisor",
+    "immobilier_ch": "Immobilier.ch",
+    "comparis": "Comparis",
 }
 
 _BLOCK_HINT = (
@@ -38,6 +41,13 @@ def explain_stop_reason(source: str, reason: str) -> tuple[str, str | None]:
         return (
             f"{label} a renvoyé une erreur serveur ({code.replace('_', ' ')}).",
             "Problème côté site : réessayez plus tard.",
+        )
+    if code == "ANTI_BOT_CHALLENGE":
+        return f"{label} a répondu par un challenge anti-bot.", _BLOCK_HINT
+    if code == "ROBOTS_DISALLOWED":
+        return (
+            f"Page {label} interdite par le robots.txt du site : non lue.",
+            "Le projet respecte robots.txt ; vérifiez l'URL configurée dans source_config.py.",
         )
     if code == "TIMEOUT":
         return f"{label} n'a pas répondu à temps (timeout).", "Réessayez, ou augmentez le timeout."

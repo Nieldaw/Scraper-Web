@@ -27,8 +27,25 @@ from immo_ne_collector.scrapers.http_fetcher import (
     ScraperTimeoutError,
     fetch_html_to_cache,
 )
+from immo_ne_collector.scrapers.immobilier_ch import (
+    PAGE_SIZE as IMMOBILIER_CH_PAGE_SIZE,
+)
+from immo_ne_collector.scrapers.immobilier_ch import (
+    ImmobilierChCachedHtmlScraper,
+    ImmobilierChParseError,
+    count_cards,
+)
 from immo_ne_collector.scrapers.lookmove import LookmoveCachedHtmlScraper, LookmoveParseError
-from immo_ne_collector.scrapers.safety import SafetyConfig
+from immo_ne_collector.scrapers.polite_fetch import (
+    AntiBotChallengeError,
+    RobotsDisallowedError,
+    fetch_polite_to_cache,
+)
+from immo_ne_collector.scrapers.realadvisor import (
+    RealAdvisorCachedHtmlScraper,
+    RealAdvisorParseError,
+)
+from immo_ne_collector.scrapers.safety import RateLimiter, SafetyConfig
 from immo_ne_collector.services.anibis_enrichment import DEFAULT_MAX_DETAILS, enrich_anibis_batch
 from immo_ne_collector.services.anibis_filters import FilterStats, filter_collection_batch
 from immo_ne_collector.services.collection import (
@@ -51,6 +68,11 @@ from immo_ne_collector.services.source_config import (
 )
 
 MAX_ALLOWED_PAGES = 10
+# Sources natives v5 : fetch « poli » (robots.txt vérifié, UA honnête, arrêt sur anti-bot).
+POLITE_SOURCES = ("realadvisor", "immobilier_ch")
+# Un limiteur par source, partagé entre cantons et chemins (sinon les URLs d'un même site
+# s'enchaîneraient sans pause : _run_canton n'attend pas entre deux URLs).
+_POLITE_LIMITERS: dict[str, RateLimiter] = {}
 
 
 class SourceSummary(NamedTuple):
@@ -96,6 +118,14 @@ def _build_homegate_page_urls(base_url: str, max_pages: int) -> list[str]:
 
 def _build_immoscout_page_urls(base_url: str, max_pages: int) -> list[str]:
     return [_set_query_param(base_url, key="pn", value=str(page)) for page in range(1, max_pages + 1)]
+
+
+def _build_polite_page_urls(source: str, base_url: str, max_pages: int) -> list[str]:
+    if source == "immobilier_ch":
+        base = base_url.rstrip("/")
+        return [f"{base}/page-{page}" for page in range(1, max_pages + 1)]
+    # RealAdvisor : « ?page= » est interdit par robots.txt → 1 page par chemin configuré.
+    return [base_url]
 
 
 def _cache_lookup_key(url: str) -> tuple[str, str, str]:
@@ -183,7 +213,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sources",
         default="anibis,lookmove",
-        help="Liste de sources séparées par des virgules (ex: anibis,lookmove,homegate,immoscout).",
+        help=(
+            "Liste de sources séparées par des virgules "
+            "(anibis,lookmove,realadvisor,immobilier_ch,homegate,immoscout,comparis)."
+        ),
     )
     parser.add_argument("--max-pages", type=int, default=1, help="Nombre maximum de pages (défaut: 1).")
     parser.add_argument("--max-listings", type=int, default=None, help="Nombre max d'annonces par source.")
@@ -275,6 +308,18 @@ async def _fetch_pages_for_source(
 
     loaded_from_cache_pages = 0
     fetched_pages = 0
+
+    if source in POLITE_SOURCES:
+        return await _fetch_polite_pages(
+            source=source,
+            base_url=base_url,
+            max_pages=max_pages,
+            safety=safety,
+            cache_dir=cache_dir,
+            delay_seconds=delay_seconds,
+            use_cache=use_cache,
+            cache_max_age_hours=cache_max_age_hours,
+        )
 
     if source == "anibis":
         cache_paths: list[Path] = []
@@ -468,6 +513,85 @@ async def _fetch_pages_for_source(
     return cache_paths, fetched_pages, loaded_from_cache_pages, notes, source_status, stopped_at_page, stopped_reason
 
 
+async def _fetch_polite_pages(
+    *,
+    source: str,
+    base_url: str,
+    max_pages: int,
+    safety: SafetyConfig,
+    cache_dir: Path,
+    delay_seconds: float,
+    use_cache: bool,
+    cache_max_age_hours: int,
+) -> tuple[list[Path], int, int, list[str], str, int | None, str | None]:
+    """Pages RealAdvisor / Immobilier.ch.
+
+    Arrêt propre (WARNING) sur robots.txt, anti-bot ou blocage.
+    """
+    limiter = _POLITE_LIMITERS.setdefault(source, RateLimiter(max(delay_seconds, 1.0)))
+    page_urls = _build_polite_page_urls(source, base_url, max_pages)
+    notes: list[str] = []
+    if source == "realadvisor" and max_pages > 1:
+        notes.append(
+            "[realadvisor] 1 page par chemin : la pagination ?page= est interdite par robots.txt."
+        )
+    cache_paths: list[Path] = []
+    fetched = from_cache = 0
+    status, stopped_at, reason = "PASS", None, None
+
+    for index, page_url in enumerate(page_urls, start=1):
+        cached = (
+            _find_fresh_cache_for_url(cache_dir, page_url, max_age_hours=cache_max_age_hours)
+            if use_cache
+            else None
+        )
+        if cached is not None:
+            path = cached
+            from_cache += 1
+            print(f"[{source}] Page {index}: loaded from cache path={cached}")
+        else:
+            try:
+                result = await fetch_polite_to_cache(
+                    url=page_url,
+                    source=f"{source}_sale",
+                    cache_dir=cache_dir,
+                    safety=safety,
+                    rate_limiter=limiter,
+                )
+            except RobotsDisallowedError:
+                status, stopped_at, reason = "WARNING", index, "ROBOTS_DISALLOWED"
+                notes.append(f"[{source}] {page_url} interdite par robots.txt : non lue.")
+                break
+            except AntiBotChallengeError as exc:
+                status, stopped_at, reason = "WARNING", index, "ANTI_BOT_CHALLENGE"
+                notes.append(
+                    f"[{source}] protection anti-bot {exc.provider} (HTTP {exc.status_code}) à la "
+                    f"page {index} : arrêt, pas de contournement."
+                )
+                break
+            except ScraperHTTPError as exc:
+                status, stopped_at, reason = "WARNING", index, f"HTTP_{exc.status_code}"
+                notes.append(f"[{source}] HTTP {exc.status_code} à la page {index} : arrêt.")
+                break
+            except ScraperTimeoutError:
+                status, stopped_at, reason = "WARNING", index, "TIMEOUT"
+                notes.append(f"[{source}] TIMEOUT à la page {index} : arrêt.")
+                break
+            path = result.file_path
+            fetched += 1
+            print(
+                f"[{source}] Page {index}: "
+                f"HTTP status={result.status_code} size={result.size_bytes} path={path}"
+            )
+        cache_paths.append(path)
+        if source == "immobilier_ch" and index < len(page_urls):
+            cards = count_cards(path.read_text(encoding="utf-8", errors="replace"))
+            if cards < IMMOBILIER_CH_PAGE_SIZE:
+                notes.append(f"[immobilier_ch] dernière page atteinte ({index}).")
+                break
+    return cache_paths, fetched, from_cache, notes, status, stopped_at, reason
+
+
 async def _collect_source(
     *,
     source: str,
@@ -500,12 +624,16 @@ async def _collect_source(
         "lookmove": LookmoveCachedHtmlScraper,
         "homegate": HomegateCachedHtmlScraper,
         "immoscout": ImmoscoutCachedHtmlScraper,
+        "realadvisor": RealAdvisorCachedHtmlScraper,
+        "immobilier_ch": ImmobilierChCachedHtmlScraper,
     }
     parse_error_cls_by_source = {
         "anibis": AnibisParseError,
         "lookmove": LookmoveParseError,
         "homegate": HomegateParseError,
         "immoscout": ImmoscoutParseError,
+        "realadvisor": RealAdvisorParseError,
+        "immobilier_ch": ImmobilierChParseError,
     }
     scraper_cls = scraper_cls_by_source[source]
     parse_error_cls = parse_error_cls_by_source[source]
@@ -766,6 +894,8 @@ async def _run_canton(
                 if source == "homegate"
                 else "IMMOSCOUT_DISABLED_VALIDATION_REQUIRED"
                 if source == "immoscout"
+                else "COMPARIS_DISABLED_ANTI_BOT"
+                if source == "comparis"
                 else "SOURCE_DISABLED"
             )
             if not source_urls:
