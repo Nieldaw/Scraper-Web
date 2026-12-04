@@ -55,7 +55,7 @@ from immo_ne_collector import models  # noqa: E402,F401  (enregistre les tables 
 
 TRUNCATE_SQL = text(
     "TRUNCATE TABLE source_listings, properties, search_mandates, daily_runs, apify_usage, "
-    "merge_history, app_settings RESTART IDENTITY CASCADE"
+    "merge_history, app_settings, users RESTART IDENTITY CASCADE"
 )
 
 

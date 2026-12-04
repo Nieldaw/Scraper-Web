@@ -28,6 +28,18 @@ goto wait_engine
 :docker_ok
 
 echo [1/3] Docker est pret.
+
+rem Mot de passe de la base, lu par docker-compose.app.yml dans .env (jamais ecrit en dur).
+rem Base deja creee par une ancienne version : elle garde son mot de passe d'origine (immo).
+findstr /b /r /c:"POSTGRES_PASSWORD=." .env >nul 2>&1
+if not errorlevel 1 goto env_ok
+set "DBPASS=immo"
+docker volume inspect immo-collector_pgdata >nul 2>&1
+if errorlevel 1 for /f %%p in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N')"') do set "DBPASS=%%p"
+>>.env echo.
+>>.env echo POSTGRES_PASSWORD=%DBPASS%
+echo       Mot de passe de la base enregistre dans .env.
+:env_ok
 echo [2/3] Demarrage de l'application. La premiere fois, cela peut prendre 5 a 10 minutes
 echo       (telechargement et construction), les fois suivantes quelques secondes.
 echo.

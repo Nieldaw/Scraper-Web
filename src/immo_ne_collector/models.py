@@ -171,10 +171,35 @@ class SourceListing(Base):
     property: Mapped[Property | None] = relationship(back_populates="listings")
 
 
+class User(Base):
+    """Compte utilisateur (préparation V4 : authentification et multi-utilisateurs).
+
+    Pas encore utilisé par l'interface : aucune route ne crée de compte ni ne vérifie de mot de
+    passe. ``password_hash`` contiendra un hachage (argon2/bcrypt), jamais le mot de passe.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    mandates: Mapped[list["SearchMandate"]] = relationship(back_populates="user")
+
+
 class SearchMandate(Base):
     __tablename__ = "search_mandates"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Propriétaire du mandat (V4). NULL = mandat partagé / créé avant les comptes utilisateurs.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     cities: Mapped[list[str]] = mapped_column(JSONB, default=list)
     property_types: Mapped[list[str]] = mapped_column(JSONB, default=list)
@@ -187,6 +212,8 @@ class SearchMandate(Base):
     only_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped[User | None] = relationship(back_populates="mandates")
 
 
 class DailyRun(Base):

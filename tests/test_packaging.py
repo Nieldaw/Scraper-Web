@@ -102,3 +102,14 @@ def test_scheduled_update_launcher_is_silent_and_starts_the_app_first():
     assert all(ord(c) < 128 for c in bat)
     # La planification est faite par l'application (Mon compte) : plus de tâche Windows.
     assert not (ROOT / "planifier_mise_a_jour.bat").exists()
+
+
+def test_compose_app_lit_le_mot_de_passe_de_la_base_dans_le_env():
+    text = (ROOT / "docker-compose.app.yml").read_text(encoding="utf-8")
+    compose = yaml.safe_load(text)
+    assert "immo:immo@" not in text and "POSTGRES_PASSWORD: immo" not in text
+    db_env = compose["services"]["db"]["environment"]
+    assert db_env["POSTGRES_PASSWORD"].startswith("${POSTGRES_PASSWORD:?")  # obligatoire
+    assert "${POSTGRES_PASSWORD:?" in compose["services"]["app"]["environment"]["DATABASE_URL"]
+    for launcher in ("start.sh", "demarrer.bat"):  # créent le .env s'il manque
+        assert "POSTGRES_PASSWORD=" in (ROOT / launcher).read_text(encoding="utf-8")

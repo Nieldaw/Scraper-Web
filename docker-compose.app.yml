@@ -8,16 +8,19 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Identifiants lus dans le fichier .env à côté de ce fichier (créé par demarrer.bat /
+    # start.sh s'il manque). PostgreSQL ne les applique qu'à la création de la base : changer
+    # POSTGRES_PASSWORD ensuite ne modifie pas le mot de passe d'une base existante.
     environment:
-      POSTGRES_DB: immo_ne
-      POSTGRES_USER: immo
-      POSTGRES_PASSWORD: immo
+      POSTGRES_DB: ${POSTGRES_DB:-immo_ne}
+      POSTGRES_USER: ${POSTGRES_USER:-immo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env (lancez demarrer.bat ou start.sh)}
     volumes:
       - pgdata:/var/lib/postgresql/data
     # Aucun port publié : la base n'est joignable que depuis l'application (pas de conflit
     # avec un PostgreSQL déjà installé sur le PC, et rien n'est exposé sur le réseau).
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U immo -d immo_ne"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -31,13 +34,15 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://immo:immo@db:5432/immo_ne
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-immo}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}@db:5432/${POSTGRES_DB:-immo_ne}
       ENVIRONMENT: docker
       # Nom et logo affichés dans l'interface (facultatif ; logo dans web/static/brand/).
       APP_NAME: ${APP_NAME:-Immo Collector}
       APP_LOGO: ${APP_LOGO:-}
       # Génération des brouillons d'e-mails : valeurs lues dans le fichier .env à côté de ce fichier.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      CHAT_MODEL: ${CHAT_MODEL:-}
       EMAIL_SENDER_NAME: ${EMAIL_SENDER_NAME:-}
       EMAIL_SENDER_AGENCY: ${EMAIL_SENDER_AGENCY:-}
       # Envoi des brouillons validés (bouton « Envoyer » de /prospection) : facultatif.
