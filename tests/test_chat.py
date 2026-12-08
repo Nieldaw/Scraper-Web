@@ -224,12 +224,14 @@ async def test_erreur_reseau_journalisee_sans_code_http(monkeypatch, caplog):
     assert "APIConnectionError (pas de réponse HTTP)" in caplog.text
 
 
-def test_modele_du_chat_lu_depuis_la_config():
-    from immo_ne_collector.config import DEFAULT_ANTHROPIC_MODEL, Settings, chat_model_name
+def test_modele_du_chat_haiku_par_defaut_et_configurable():
+    from immo_ne_collector.config import DEFAULT_CHAT_MODEL, Settings, chat_model_name
 
     base = {"_env_file": None}
-    assert chat_model_name(Settings(**base, chat_model=None, anthropic_model="")) == (
-        DEFAULT_ANTHROPIC_MODEL
+    assert DEFAULT_CHAT_MODEL == "claude-haiku-5-5"
+    assert chat_model_name(Settings(**base)) == "claude-haiku-5-5"
+    # CHAT_MODEL vide (docker-compose transmet « ») : Haiku, pas le modèle des e-mails.
+    assert chat_model_name(Settings(**base, chat_model="", anthropic_model="m-opus")) == (
+        "claude-haiku-5-5"
     )
-    assert chat_model_name(Settings(**base, anthropic_model="m-anthropic")) == "m-anthropic"
     assert chat_model_name(Settings(**base, chat_model="m-chat", anthropic_model="x")) == "m-chat"

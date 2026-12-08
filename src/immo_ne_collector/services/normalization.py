@@ -300,7 +300,51 @@ def find_street_address_in_text(text: str | None) -> str | None:
     return None
 
 
+_GPS_IFD = 0x8825  # bloc EXIF « GPSInfo »
+
+
+def _dms_to_degrees(value: Any) -> float | None:
+    """(degrés, minutes, secondes) EXIF -> degrés décimaux."""
+    try:
+        degrees, minutes, seconds = (float(part) for part in value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    if not (0 <= minutes < 60 and 0 <= seconds < 60):
+        return None
+    return degrees + minutes / 60 + seconds / 3600
+
+
+def extract_gps_from_image(image: bytes | str | Path) -> tuple[float, float] | None:
+    """(latitude, longitude) des métadonnées EXIF GPS d'une photo, sinon ``None``.
+
+    Les portails recompressent souvent les photos et suppriment ces métadonnées : l'absence de
+    GPS est le cas courant. Ne lève jamais (image illisible ou Pillow absent -> ``None``).
+    """
+    try:
+        from PIL import Image, UnidentifiedImageError
+    except ImportError:
+        return None
+    source = io.BytesIO(image) if isinstance(image, bytes) else Path(image)
+    try:
+        with Image.open(source) as img:
+            gps = dict(img.getexif().get_ifd(_GPS_IFD))
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+        return None
+    lat, lon = _dms_to_degrees(gps.get(2)), _dms_to_degrees(gps.get(4))
+    if lat is None or lon is None or (lat == 0 and lon == 0):  # 0/0 : GPS non verrouillé
+        return None
+    if str(gps.get(1, "N")).strip().upper().startswith("S"):
+        lat = -lat
+    if str(gps.get(3, "E")).strip().upper().startswith("W"):
+        lon = -lon
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return round(lat, 7), round(lon, 7)
+
+
 ImageFetcher = Callable[[str], Awaitable[bytes | None]]
+# (lat, lon) -> adresse ; par défaut geocoding.reverse_geocode_address (geo.admin.ch).
+ReverseGeocoder = Callable[[float, float], Awaitable[Any]]
 
 
 async def fetch_image_bytes(url: str) -> bytes | None:
@@ -322,6 +366,56 @@ async def fetch_image_bytes(url: str) -> bytes | None:
             return b"".join(chunks)
 
 
+def _with_address(
+    listing: NormalizedListing, address: str, extra: dict[str, Any], **fields: Any
+) -> NormalizedListing:
+    missing = [
+        name
+        for name in listing.missing_fields
+        if name != "address_full" and not (name in fields and fields[name])
+    ]
+    return listing.model_copy(
+        update={
+            "address_full": address,
+            "raw_data": {**listing.raw_data, **extra},
+            "missing_fields": missing,
+            **{name: value for name, value in fields.items() if value},
+        }
+    )
+
+
+async def _address_from_exif(
+    listing: NormalizedListing, content: bytes, url: str, reverse: ReverseGeocoder
+) -> NormalizedListing | None:
+    """Adresse via les coordonnées GPS EXIF de la photo (``None`` si rien d'exploitable)."""
+    coords = await asyncio.to_thread(extract_gps_from_image, content)
+    if coords is None:
+        return None
+    found = await reverse(*coords)
+    if found is None:
+        return None
+    # Photo prise ailleurs (photo d'illustration, agence…) : le NPA de l'annonce fait foi.
+    if listing.postal_code and found.postal_code and found.postal_code != listing.postal_code:
+        logger.info("EXIF ignoré (%s) : NPA %s ≠ %s", url, found.postal_code, listing.postal_code)
+        return None
+    extra = {
+        "address_source": "exif",
+        "exif_image_url": url,
+        "exif_lat": coords[0],
+        "exif_lon": coords[1],
+        "exif_address": found.full,
+        "exif_distance_m": found.distance_m,
+        "exif_egid": found.egid,
+    }
+    return _with_address(
+        listing,
+        found.street_address,
+        extra,
+        city=None if listing.city else found.city,
+        postal_code=None if listing.postal_code else found.postal_code,
+    )
+
+
 async def complete_address_with_ocr(
     listing: NormalizedListing,
     *,
@@ -329,10 +423,18 @@ async def complete_address_with_ocr(
     max_images: int = 3,
     fetch_image: ImageFetcher | None = None,
     delay_seconds: float = IMAGE_DELAY_SECONDS,
+    use_exif: bool = True,
+    reverse_geocode: ReverseGeocoder | None = None,
 ) -> NormalizedListing:
-    """Si l'adresse manque et qu'une photo existe, cherche un panneau de rue par OCR.
+    """Si l'adresse manque et qu'une photo existe, la cherche dans les photos.
 
-    Ne lève jamais : en cas d'échec, l'annonce est renvoyée inchangée. L'adresse trouvée ne
+    Pour chaque photo, dans l'ordre :
+
+    1. **EXIF** : coordonnées GPS de la photo -> bâtiment le plus proche (geo.admin.ch, RegBL) ;
+       ``address_source = "exif"``. Précis, mais rare (métadonnées souvent supprimées) ;
+    2. **OCR** : panneau de rue lu par tesseract ; ``address_source = "ocr"``.
+
+    Ne lève jamais : en cas d'échec, l'annonce est renvoyée inchangée. L'adresse OCR ne
     contient le numéro que s'il figure à côté du nom de rue ; sans numéro, le bien reste
     « Adresse manquante » pour SITN.
     """
@@ -342,31 +444,42 @@ async def complete_address_with_ocr(
     if not urls:
         return listing
     fetch = fetch_image or fetch_image_bytes
+    if use_exif and reverse_geocode is None:
+        from immo_ne_collector.services.geocoding import reverse_geocode_address
+
+        reverse_geocode = reverse_geocode_address
+    ocr_available = True
     for index, url in enumerate(urls):
         if index and delay_seconds > 0:
             await asyncio.sleep(delay_seconds)
         try:
             content = await fetch(url)
-            if not content:
-                continue
+        except Exception as exc:  # réseau : on passe à la photo suivante
+            logger.debug("Photo ignorée (%s) : %s", url, exc)
+            continue
+        if not content:
+            continue
+        if use_exif:
+            try:
+                completed = await _address_from_exif(listing, content, url, reverse_geocode)
+            except Exception as exc:  # geo.admin.ch injoignable : on tente l'OCR
+                logger.debug("EXIF ignoré pour %s : %s", url, exc)
+                completed = None
+            if completed is not None:
+                return completed
+        if not ocr_available:
+            continue
+        try:
             text = await asyncio.to_thread(extract_text_from_image, content, lang=lang)
         except OcrUnavailableError as exc:
             logger.warning("OCR indisponible : %s", exc)
-            return listing
-        except Exception as exc:  # réseau, image illisible… : on passe à la photo suivante
+            ocr_available = False  # l'EXIF des photos suivantes reste utile
+            continue
+        except Exception as exc:  # image illisible… : on passe à la photo suivante
             logger.debug("OCR ignoré pour %s : %s", url, exc)
             continue
         address = find_street_address_in_text(text)
-        if not address:
-            continue
-        raw_data = {
-            **listing.raw_data,
-            "address_source": "ocr",
-            "ocr_image_url": url,
-            "ocr_address": address,
-        }
-        missing = [field for field in listing.missing_fields if field != "address_full"]
-        return listing.model_copy(
-            update={"address_full": address, "raw_data": raw_data, "missing_fields": missing}
-        )
+        if address:
+            extra = {"address_source": "ocr", "ocr_image_url": url, "ocr_address": address}
+            return _with_address(listing, address, extra)
     return listing

@@ -18,7 +18,7 @@
 <html lang="fr" class="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   {# Jeton CSRF : ajouté par csrf.js aux requêtes HTMX et fetch ; les formulaires ont {{ csrf_input() }}. #}
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -173,7 +173,7 @@
   </header>
   {% endif %}
 
-  <main class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+  <main class="mx-auto max-w-7xl space-y-8 px-4 py-8 pb-28 sm:px-6 lg:px-8 lg:py-12 lg:pb-28">{# pb-28 : le bas de page peut passer au-dessus de la bulle du chat #}
     {% block content %}{% endblock %}
   </main>
 

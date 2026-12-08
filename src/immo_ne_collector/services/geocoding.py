@@ -22,6 +22,7 @@ import math
 import re
 import sys
 import unicodedata
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -34,6 +35,12 @@ from immo_ne_collector.models import Property
 logger = logging.getLogger(__name__)
 
 SEARCH_URL = "https://api3.geo.admin.ch/rest/services/api/SearchServer"
+# Géocodage inverse : bâtiments du Registre fédéral des bâtiments (RegBL / GWR) autour d'un point.
+IDENTIFY_URL = "https://api3.geo.admin.ch/rest/services/api/MapServer/identify"
+BUILDINGS_LAYER = "ch.bfs.gebaeude_wohnungs_register"
+# Au-delà, le bâtiment le plus proche n'est probablement pas celui de la photo (précision GPS
+# d'un téléphone : 5 à 20 m ; une façade se photographie souvent depuis le trottoir d'en face).
+MAX_REVERSE_DISTANCE_M = 50.0
 _NPA_RE = re.compile(r"^[1-9]\d{3}$")
 REQUEST_DELAY_SECONDS = 0.2
 MAX_CODES_PER_RUN = 100
@@ -111,6 +118,98 @@ def pick_place(
         return candidates[0] if len(candidates) == 1 else None  # homonymes : impossible de choisir
     candidates = [c for c in candidates if _distance_km(c, near) <= MAX_DISTANCE_KM]
     return min(candidates, key=lambda c: _distance_km(c, near), default=None)
+
+
+@dataclass(frozen=True)
+class ReverseAddress:
+    """Adresse officielle du bâtiment le plus proche d'un point (RegBL)."""
+
+    street_address: str  # « Rue du Concert 2 »
+    postal_code: str | None  # « 2000 »
+    city: str | None  # « Neuchâtel »
+    distance_m: float
+    egid: str | None = None  # identifiant fédéral du bâtiment
+
+    @property
+    def full(self) -> str:
+        place = " ".join(part for part in (self.postal_code, self.city) if part)
+        return f"{self.street_address}, {place}" if place else self.street_address
+
+
+def parse_identify_response(
+    payload: Any, lat: float, lon: float, *, max_distance_m: float = MAX_REVERSE_DISTANCE_M
+) -> ReverseAddress | None:
+    """Bâtiment avec adresse le plus proche de (lat, lon), à moins de ``max_distance_m``."""
+    if not isinstance(payload, dict):
+        return None
+    best: ReverseAddress | None = None
+    for result in payload.get("results") or []:
+        if not isinstance(result, dict):
+            continue
+        props = result.get("properties") or result.get("attributes") or {}
+        coords = (result.get("geometry") or {}).get("coordinates")
+        street = " ".join(str(props.get("strname_deinr") or "").split())
+        if not street or not (isinstance(coords, list | tuple) and len(coords) >= 2):
+            continue
+        try:
+            point = (float(coords[1]), float(coords[0]))
+        except (TypeError, ValueError):
+            continue
+        distance = _distance_km((lat, lon), point) * 1000
+        if distance > max_distance_m or (best is not None and distance >= best.distance_m):
+            continue
+        postal = props.get("dplz4")
+        city = props.get("dplzname") or props.get("ggdename")
+        best = ReverseAddress(
+            street_address=street,
+            postal_code=str(postal) if postal else None,
+            city=" ".join(str(city).split()) if city else None,
+            distance_m=round(distance, 1),
+            egid=str(props["egid"]) if props.get("egid") else None,
+        )
+    return best
+
+
+async def reverse_geocode_address(
+    lat: float,
+    lon: float,
+    *,
+    client: httpx.AsyncClient | None = None,
+    max_distance_m: float = MAX_REVERSE_DISTANCE_M,
+) -> ReverseAddress | None:
+    """Adresse (rue + numéro, NPA, localité) du bâtiment le plus proche, via geo.admin.ch.
+
+    Seules les coordonnées sont envoyées. ``None`` hors de Suisse, sans bâtiment assez proche
+    ou si le géocodage est désactivé (GEOCODING_ENABLED=false). Lève ``httpx.HTTPError``
+    en cas d'échec réseau.
+    """
+    if not get_settings().geocoding_enabled:
+        return None
+    if not (45.5 <= lat <= 48.0 and 5.5 <= lon <= 11.0):  # cadre de la Suisse
+        return None
+    # Fenêtre d'environ 300 m de côté rendue sur 400 px : 70 px de tolérance ≈ 50 m.
+    half = 0.002
+    params = {
+        "geometryType": "esriGeometryPoint",
+        "geometry": f"{lon},{lat}",
+        "sr": 4326,
+        "layers": f"all:{BUILDINGS_LAYER}",
+        "tolerance": 70,
+        "mapExtent": f"{lon - half},{lat - half},{lon + half},{lat + half}",
+        "imageDisplay": "400,400,96",
+        "returnGeometry": "true",
+        "geometryFormat": "geojson",
+        "limit": 20,
+    }
+    owns_client = client is None
+    client = client or httpx.AsyncClient(timeout=10.0, headers={"User-Agent": "immo-collector"})
+    try:
+        response = await client.get(IDENTIFY_URL, params=params)
+        response.raise_for_status()
+        return parse_identify_response(response.json(), lat, lon, max_distance_m=max_distance_m)
+    finally:
+        if owns_client:
+            await client.aclose()
 
 
 async def _search(client: httpx.AsyncClient, text: str, origins: str, limit: int) -> Any:

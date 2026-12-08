@@ -4,7 +4,7 @@
 {% block content %}
 {% call page_header("Analysis", "Évolution du marché à partir des biens collectés. Le prix au m² d'un mois regroupe les biens vus pour la première fois ce mois-là (prix et surface connus).") %}
   <label class="flex items-center gap-2 text-sm text-muted" for="analysis-canton">Canton
-    <select id="analysis-canton" class="{{ INPUT }} w-24">
+    <select id="analysis-canton" class="{{ INPUT }} w-28">
       {% for c in cantons %}<option value="{{ c }}"{% if c == "NE" %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </label>

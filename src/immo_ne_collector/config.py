@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Modèle Claude par défaut (brouillons d'e-mails et chat) si ANTHROPIC_MODEL n'est pas défini.
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
+# Modèle du chat si CHAT_MODEL est vide : Haiku, le moins cher (questions courtes -> SQL).
+DEFAULT_CHAT_MODEL = "claude-haiku-5-5"
 
 
 class Settings(BaseSettings):
@@ -25,7 +27,7 @@ class Settings(BaseSettings):
     # API Anthropic (brouillons d'e-mails et chat) : seul endroit où ces variables sont lues.
     anthropic_api_key: str | None = None  # ANTHROPIC_API_KEY
     anthropic_model: str = DEFAULT_ANTHROPIC_MODEL  # ANTHROPIC_MODEL
-    chat_model: str | None = None  # CHAT_MODEL : modèle du chat ; vide = ANTHROPIC_MODEL
+    chat_model: str = DEFAULT_CHAT_MODEL  # CHAT_MODEL : modèle du chat ; vide = Haiku
     email_sender_name: str | None = None  # EMAIL_SENDER_NAME : signature des brouillons
     email_sender_agency: str | None = None  # EMAIL_SENDER_AGENCY
 
@@ -86,11 +88,9 @@ def anthropic_api_key(settings: Settings | None = None) -> str | None:
 
 
 def chat_model_name(settings: Settings | None = None) -> str:
-    """Modèle du chat : CHAT_MODEL, sinon ANTHROPIC_MODEL, sinon le modèle par défaut."""
-    settings = settings or get_settings()
-    return (settings.chat_model or "").strip() or (
-        (settings.anthropic_model or "").strip() or DEFAULT_ANTHROPIC_MODEL
-    )
+    """Modèle du chat : CHAT_MODEL, sinon Haiku (indépendant d'ANTHROPIC_MODEL, qui sert
+    aux brouillons d'e-mails)."""
+    return ((settings or get_settings()).chat_model or "").strip() or DEFAULT_CHAT_MODEL
 
 
 def display_name(settings: Settings | None = None) -> str:

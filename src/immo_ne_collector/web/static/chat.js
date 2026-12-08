@@ -102,12 +102,15 @@
   }
   function resize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
 
+  var coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+
   function setOpen(open, focus) {
     panel.classList.toggle("is-open", open);
     fab.setAttribute("aria-expanded", open ? "true" : "false");
     fab.setAttribute("aria-label", open ? "Fermer l'assistant" : "Ouvrir l'assistant");
     try { sessionStorage.setItem(OPEN_KEY, open ? "1" : "0"); } catch (e) { /* ignoré */ }
-    if (open) { scrollDown(); if (focus) input.focus(); }
+    // Sur écran tactile, pas de focus automatique : il ferait surgir le clavier sur tout le panneau.
+    if (open) { scrollDown(); if (focus && !coarsePointer) input.focus(); }
     else if (focus) fab.focus();
   }
 

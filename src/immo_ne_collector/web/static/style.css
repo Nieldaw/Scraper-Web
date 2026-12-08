@@ -123,7 +123,9 @@ html.dark .brand-light, html:not(.dark) .brand-dark { display: none; }
 
 /* Assistant : bulle flottante (bas droite) + panneau latéral. */
 .chat-fab {
-  position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 50;
+  position: fixed; z-index: 50;
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 9999px;
   background: rgb(var(--accent)); color: rgb(var(--accent-fg)); border: 0; cursor: pointer;
   box-shadow: var(--shadow-pop); transition: transform 150ms ease-out, background-color 150ms;
@@ -137,6 +139,13 @@ html.dark .brand-light, html:not(.dark) .brand-dark { display: none; }
 }
 .chat-drawer.is-open { transform: none; visibility: visible; transition-delay: 0s; }
 #chat-input { min-height: 2.25rem; }
+/* Barre d'accueil de l'iPhone : la zone de saisie reste au-dessus. */
+#chat-form { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+/* La bulle (3.5rem à 1.5rem du bord) recouvre le bord droit du contenu sous 1376 px (contenu de
+   1280 px max) : la barre d'actions groupées, collée en bas, lui réserve cette place. */
+@media (max-width: 1399px) {
+  form.bulkbar { padding-right: 5rem; } /* form. : passe devant la classe p-4 de Tailwind */
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-fab, .chat-drawer { transition: none; }
 }
