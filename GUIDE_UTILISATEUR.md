@@ -31,6 +31,15 @@ environ 3 Go d'espace disque.
 2. Clic droit dessus → **Extraire tout…** → choisissez un dossier simple, par exemple `C:\immo-collector`
    (évitez les dossiers synchronisés OneDrive).
 
+### WSL 2
+
+Docker Desktop a besoin de **WSL 2** (sous-système Windows pour Linux). Au premier lancement,
+`demarrer.bat` vérifie sa présence et, s'il manque, l'installe tout seul : cliquez sur **Oui** quand
+Windows demande l'autorisation, puis patientez jusqu'à la fin de l'installation.
+
+> Si le script vous demande de redémarrer l'ordinateur après avoir installé WSL, faites-le et relancez
+> simplement le script.
+
 ### Docker Desktop
 
 L'application fonctionne grâce à un programme appelé **Docker Desktop**. `demarrer.bat` l'installe tout
@@ -471,6 +480,7 @@ tous les biens, les nouveaux, les modifiés, les inactifs…
 | Symptôme | Que faire |
 |---|---|
 | « Docker Desktop n'est pas lancé » | Ouvrez Docker Desktop, attendez « Engine running », relancez `demarrer.bat` |
+| « L'installation automatique de WSL 2 a échoué » | Terminal (administrateur) → `wsl --install`, redémarrez, relancez `demarrer.bat` |
 | « Docker Desktop n'est pas installé » | `demarrer.bat` l'installe seul ; sinon, voir la section 1 |
 | Docker demande d'activer la virtualisation ou WSL | Redémarrez le PC ; sinon, demandez de l'aide (réglage du BIOS) |
 | « port is already allocated » (port 8000) | Un autre programme utilise ce port : fermez-le, puis relancez |

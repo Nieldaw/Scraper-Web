@@ -8,6 +8,38 @@ echo.
 echo  === Immo Collector ===
 echo.
 
+rem --- WSL 2 (prerequis de Docker Desktop) -----------------------------------
+rem Docker deja fonctionnel : WSL est forcement en place, rien a verifier.
+docker info >nul 2>&1
+if not errorlevel 1 goto wsl_ok
+echo Verification de WSL 2 (sous-systeme Windows pour Linux)...
+wsl --status >nul 2>&1
+if not errorlevel 1 goto wsl_ok
+rem WSL installe depuis le Microsoft Store (sans distribution) : --version repond.
+wsl --version >nul 2>&1
+if not errorlevel 1 goto wsl_ok
+echo.
+echo  WSL 2 n'est pas installe : installation automatique.
+echo  Windows va demander une autorisation (fenetre d'administration) : cliquez sur "Oui".
+echo  Patientez jusqu'a la fin de l'installation (quelques minutes).
+echo.
+rem -Wait : on attend la fin de l'installation ; refus de l'autorisation = code 1223.
+rem --no-distribution : Docker n'a pas besoin d'Ubuntu (repli sur --install si option inconnue).
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath cmd.exe -ArgumentList '/c wsl --install --no-distribution || wsl --install' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }"
+if errorlevel 1223 if not errorlevel 1224 goto wsl_refused
+if errorlevel 1 goto wsl_failed
+echo.
+echo  =====================================================================
+echo  IMPORTANT : WSL 2 a ete installe.
+echo  Vous DEVEZ REDEMARRER votre ordinateur pour que cela prenne effet.
+echo  Apres le redemarrage, double-cliquez a nouveau sur demarrer.bat.
+echo  =====================================================================
+echo.
+pause
+exit /b 0
+
+:wsl_ok
+
 where docker >nul 2>&1
 if errorlevel 1 goto install_docker
 
@@ -140,5 +172,20 @@ echo.
 echo  L'application met trop de temps a demarrer.
 echo  Pour voir ce qui se passe, ouvrez une invite de commandes dans ce dossier et tapez :
 echo      docker compose -f docker-compose.app.yml logs app
+pause
+exit /b 1
+
+:wsl_refused
+echo.
+echo  L'autorisation d'administration a ete refusee : WSL 2 n'a pas ete installe.
+echo  Relancez demarrer.bat et cliquez sur "Oui" dans la fenetre de Windows.
+pause
+exit /b 1
+
+:wsl_failed
+echo.
+echo  ERREUR : l'installation automatique de WSL 2 a echoue.
+echo  Installez-le a la main : clic droit sur le menu Demarrer, "Terminal (administrateur)",
+echo  tapez   wsl --install   puis Entree, redemarrez le PC et relancez ce fichier.
 pause
 exit /b 1
