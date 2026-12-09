@@ -85,7 +85,7 @@ opacité (`bg-accent/10`, `border-accent/40`). Thème clair sur `:root`, thème 
 | `--accent-hover` | `bg-accent-hover` | Survol de l'accent | `48 73 140` | `#30498C` | `135 160 228` | `#87A0E4` |
 | `--accent-fg` | `text-accent-fg` | Texte posé sur l'accent | `255 255 255` | `#FFFFFF` | `11 14 19` | `#0B0E13` |
 | `--success` | `text-success`, `bg-success/10` | Réussi, traité, envoyé | `22 130 93` | `#16825D` | `74 186 140` | `#4ABA8C` |
-| `--warning` | `text-warning`, `bg-warning/10` | Modifié, partiel, estimé | `176 118 20` | `#B07614` | `214 168 87` | `#D6A857` |
+| `--warning` | `text-warning`, `bg-warning/10` | Modifié, partiel, estimé | `135 90 15` | `#875A0F` | `214 168 87` | `#D6A857` |
 | `--danger` | `text-danger`, `bg-danger/10` | Échec, erreur, action destructrice | `192 57 67` | `#C03943` | `224 108 117` | `#E06C75` |
 
 En mode sombre, l'accent s'éclaircit et le texte posé dessus devient foncé (`--accent-fg`), pour
@@ -100,10 +100,24 @@ garder le contraste.
 | Texte secondaire sur surface-2 (champs) | 5,4:1 | 5,9:1 |
 | Accent sur surface (liens) | 6,5:1 | 5,6:1 |
 | Texte sur bouton accent | 6,5:1 | 5,9:1 |
-| Succès / avertissement / danger sur surface | 4,8 / **3,9** / 5,4:1 | 7,6 / 8,4 / 5,7:1 |
+| Succès / avertissement / danger sur surface | 4,8 / 6,0 / 5,4:1 | 7,6 / 8,4 / 5,7:1 |
 
-Tout atteint le niveau AA (4,5:1) pour le texte courant, **sauf l'avertissement en mode clair**
-(3,9:1, voir [Points d'attention](#13-points-dattention)).
+**Badges** : texte du ton sur son propre fond à 10 %, posé sur surface / fond de page / surface-2.
+
+| Ton du badge | Clair | Sombre |
+|---|---|---|
+| Accent (Nouveau, validé) | 5,6 / 5,3 / 5,1:1 | 4,9 / 5,3 / 4,6:1 |
+| Avertissement (Modifié, estimé) | 5,2 / 4,9 / 4,7:1 | 7,1 / 7,7 / 6,6:1 |
+| Succès (Traité, envoyé) | **4,2 / 4,0 / 3,8:1** | 6,5 / 7,0 / 6,0:1 |
+| Danger (Échec) | **4,6 / 4,4 / 4,2:1** | 5,1 / 5,5 / 4,7:1 |
+
+Le texte courant atteint partout le niveau AA (4,5:1). **Deux badges du mode clair restent en
+dessous : succès et danger** (voir [Points d'attention](#13-points-dattention)).
+
+**Règle : mesurer un ton sur le fond réel du badge**, c'est-à-dire la couleur à 10 % posée sur
+la surface. Ce fond teinté fait perdre environ 15 % de contraste par rapport au fond blanc. C'est
+pourquoi l'avertissement en mode clair a été assombri de `176 118 20` à `135 90 15` le 09.12.2026 :
+l'ancien orange n'atteignait que 3,9:1 sur fond blanc et 3,1:1 dans un badge sur surface-2.
 
 ### Les variables, prêtes à copier
 
@@ -112,7 +126,7 @@ Tout atteint le niveau AA (4,5:1) pour le texte courant, **sauf l'avertissement 
   --bg: 247 248 250;       --surface: 255 255 255;    --surface-2: 241 243 246;
   --border: 226 230 236;   --text: 21 26 35;          --text-muted: 91 100 114;
   --accent: 61 90 168;     --accent-hover: 48 73 140; --accent-fg: 255 255 255;
-  --success: 22 130 93;    --warning: 176 118 20;     --danger: 192 57 67;
+  --success: 22 130 93;    --warning: 135 90 15;      --danger: 192 57 67;
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-card-hover: 0 4px 12px rgb(16 24 40 / 0.08);
   --shadow-pop: 0 8px 24px rgb(16 24 40 / 0.12);
@@ -531,9 +545,13 @@ Avec la feuille d'animation dans le `<head>` :
 
 ## 13. Points d'attention
 
-- **Avertissement en mode clair : contraste de 3,9:1**, sous le seuil AA de 4,5:1 pour du texte en
-  12 px (badges « Modifié », « estimé »). Piste : foncer `--warning` en clair, par exemple
-  `150 100 15` (`#96640F`), à valider visuellement avant de changer.
+- **Changer une couleur sémantique** (`--success`, `--warning`, `--danger`, `--accent`) : revérifier
+  le contraste du texte sur la surface **et** sur le fond des badges (couleur à 10 % posée sur
+  `surface`, `bg` et `surface-2`), avec au moins 4,5:1 partout.
+- **À corriger : badges succès et danger en mode clair** (3,8 à 4,6:1). Valeurs calculées pour
+  atteindre au moins 4,6:1 dans les badges en gardant la teinte : `--success: 19 113 81`
+  (`#137151`, au lieu de `22 130 93`) et `--danger: 180 53 63` (`#B4353F`, au lieu de
+  `192 57 67`). Non appliquées : à valider visuellement.
 - **Tailwind en CDN « play »** : pratique (pas d'étape de compilation) mais plus lourd au chargement et
   déconseillé par Tailwind en production. Pour un projet public, compiler Tailwind avec la même
   configuration.

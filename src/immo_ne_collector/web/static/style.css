@@ -8,7 +8,7 @@
   --bg: 247 248 250;       --surface: 255 255 255;    --surface-2: 241 243 246;
   --border: 226 230 236;   --text: 21 26 35;          --text-muted: 91 100 114;
   --accent: 61 90 168;     --accent-hover: 48 73 140; --accent-fg: 255 255 255;
-  --success: 22 130 93;    --warning: 176 118 20;     --danger: 192 57 67;
+  --success: 22 130 93;    --warning: 135 90 15;      --danger: 192 57 67;
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-card-hover: 0 4px 12px rgb(16 24 40 / 0.08);
   --shadow-pop: 0 8px 24px rgb(16 24 40 / 0.12);
