@@ -92,6 +92,8 @@ def infer_sources_from_urls(raw_urls: str) -> set[str]:
             labels.add("aclado")
         elif "acheter-louer.ch" in netloc:
             labels.add("acheter_louer")
+        elif "properstar." in netloc:
+            labels.add("properstar")
     if not labels:
         labels.add("unknown")
     return labels

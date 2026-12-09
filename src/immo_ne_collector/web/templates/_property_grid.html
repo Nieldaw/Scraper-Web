@@ -4,7 +4,8 @@
   <div class="results-bar flex flex-wrap items-center gap-x-6 gap-y-3">
     <p class="text-sm text-muted tabular-nums">{{ total }} bien{{ "s" if total != 1 }}</p>
     {% if items %}<label class="select-page {{ CHECK_LABEL }} text-muted" data-tippy-content="{{ TIPS.select_page }}"><input type="checkbox" data-select-page class="{{ CHECKBOX }}"> Tout sélectionner (page)</label>{% endif %}
-    {{ button("Exporter en CSV", href="/properties/export.csv" ~ ("?" ~ qs if qs else ""), icon_name="download", size="sm", tip=TIPS.btn_export, attrs="download", cls="export-btn ml-auto") }}
+    {% set export_canton = (filters.canton or "").strip().upper() %}
+    {{ button("Exporter en CSV" ~ (" (" ~ export_canton ~ ")" if export_canton else ""), href="/properties/export.csv" ~ ("?" ~ qs if qs else ""), icon_name="download", size="sm", tip=TIPS.btn_export, attrs="download", cls="export-btn ml-auto") }}
   </div>
   {% if items %}
   <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">

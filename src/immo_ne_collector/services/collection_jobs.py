@@ -35,6 +35,7 @@ ENABLED_SOURCES: dict[str, str] = {
     "homegate": "Homegate",
     "immoscout": "ImmoScout24",
     "comparis": "Comparis",
+    "properstar": "Properstar",
 }
 # Notes affichées sous le nom de la source dans la page Configuration.
 _APIFY_NOTE = (
@@ -63,6 +64,10 @@ SOURCE_NOTES: dict[str, str] = {
     "comparis": "En test via Apify (acteur memo23/comparis-ch-scraper, ≈ 0.001 $ par annonce + "
     "0.05 $ par lancement) : « Annonces max » par canton, 20 si vide. Comparis bloque l'accès "
     "direct (DataDome). Coût comparé aux autres sites dans « Coûts Apify ».",
+    "properstar": "Collectée via Apify (acteur memo23/properstar-leads-scraper, ≈ 0.0008 $ par "
+    "annonce + 0.005 $ par lancement) : « Annonces max » par canton, 20 si vide. Portail qui "
+    "reprend des annonces d'agences : beaucoup de doublons attendus. Adresse gardée seulement "
+    "si l'agence la publie. Properstar bloque l'accès direct (pare-feu Azure).",
 }
 # Sources connues mais non lançables depuis l'interface (raison dans SOURCE_NOTES).
 DISABLED_SOURCES: dict[str, str] = {

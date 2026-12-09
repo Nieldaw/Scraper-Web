@@ -107,7 +107,8 @@ TOOLTIPS: dict[str, str] = {
     "recent_badge": "Arrivé il y a moins de 24 h : vu pour la première fois lors d'une "
     "collecte récente.",
     "btn_export": "Télécharge en CSV tous les biens qui correspondent aux filtres actuels "
-    "(toutes les pages). Séparateur point-virgule, s'ouvre directement dans Excel.",
+    "(toutes les pages), canton compris : choisissez un canton dans « Plus de filtres » pour "
+    "n'exporter que ses biens. Séparateur point-virgule, s'ouvre directement dans Excel.",
     "btn_duplicates": "Liste les paires de biens qui se ressemblent beaucoup (même localité, "
     "titre, adresse, prix, surface, pièces) pour les comparer vous-même. Rien n'est fusionné.",
     "dup_score": "Similarité entre les deux biens, de 0 à 100 %. Elle combine titre et adresse "
@@ -182,8 +183,8 @@ TOOLTIPS: dict[str, str] = {
     "src_FAIL": "Source en échec pour ce canton (voir la cause ci-dessous).",
     "btn_new_run": "Ouvre la Configuration pour lancer une nouvelle collecte.",
     "btn_launch": "Démarre la collecte en arrière-plan avec les sources, cantons et limites "
-    "choisis : Anibis, Lookmove, RealAdvisor, Immostreet, Dreamo, Urbanhome et Aclado en direct ; Homegate, ImmoScout24 "
-    "et Comparis via Apify. "
+    "choisis : Anibis, Lookmove, RealAdvisor, Immostreet, Dreamo, Urbanhome et Aclado en direct ; "
+    "Homegate, ImmoScout24, Comparis et Properstar via Apify. "
     "Une seule collecte à la fois.",
     "btn_upload": "Analyse une page de résultats enregistrée depuis votre navigateur (Ctrl+S). "
     "Seules les ventes du canton choisi sont gardées.",

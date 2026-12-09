@@ -10,6 +10,11 @@ comparer les sites (coût total, coût par annonce reçue).
 - comparis : ``APIFY_COMPARIS_ACTOR_ID`` (memo23/comparis-ch-scraper), à tester ;
 - immobilier_ch : ``APIFY_IMMOBILIER_CH_ACTOR_ID`` (lexis-solutions/immobilier-ch-scraper),
   prêt, ligne de commande seulement.
+- properstar : ``APIFY_PROPERSTAR_ACTOR_ID`` (memo23/properstar-leads-scraper), en service
+  (Lot 3) ; items imbriqués convertis par ``properstar_items``.
+
+Lot 3 : Tutti et Ricardo ont été essayés le 08.12.2026 puis abandonnés (Tutti : rubrique
+immobilière surtout faite de locations et d'objets hors sujet ; Ricardo : pas d'immobilier).
 
 Les URLs de départ sont des recherches **vente** : un item sans type d'offre exploitable est
 donc considéré comme une vente (``assume_sale``), une location explicite reste rejetée.
@@ -47,6 +52,27 @@ IMMOBILIER_CH_SLUGS: dict[str, str] = {
     "FR": "fribourg",
     "VS": "valais",
 }
+
+# Properstar : URL « switzerland/<lieu>/buy/apartment-house », le lieu étant résolu par l'acteur.
+# Formes validées le 09.12.2026 (essais à 1 annonce) : « <nom anglais>-canton » = le canton entier
+# (NE 484 annonces, GE 1190, VD 3737, FR 1048, VS 4541). Pour le Jura, « jura-canton » est
+# inconnu et « jura » désigne le département français : on prend Delémont et Porrentruy (et
+# leurs environs). Non vérifiable depuis l'application (pare-feu Azure).
+PROPERSTAR_PLACES: dict[str, tuple[str, ...]] = {
+    "GE": ("geneva-canton",),
+    "VD": ("vaud-canton",),
+    "NE": ("neuchatel-canton",),
+    "JU": ("delemont", "porrentruy"),
+    "FR": ("fribourg-canton",),
+    "VS": ("valais-canton",),
+}
+
+
+def properstar_search_urls(canton: str) -> list[str]:
+    return [
+        f"https://www.properstar.com/switzerland/{place}/buy/apartment-house"
+        for place in PROPERSTAR_PLACES[canton]
+    ]
 
 
 def comparis_search_url(canton: str) -> str:
@@ -95,6 +121,16 @@ def _comparis_input(urls: list[str], max_items: int) -> dict[str, Any]:
 
 def _immobilier_ch_input(urls: list[str], max_items: int) -> dict[str, Any]:
     return {"startUrls": [{"url": u} for u in urls], "maxItems": max_items}
+
+
+def _properstar_input(urls: list[str], max_items: int) -> dict[str, Any]:
+    return {
+        "startUrls": urls,
+        "maxItems": max_items,
+        "maxConcurrency": 5,
+        # Enrichissement d'e-mails : hors périmètre v1 et facturé 0.05 $ par e-mail.
+        "enrichEmails": False,
+    }
 
 
 @dataclass(frozen=True)
@@ -158,6 +194,16 @@ PLATFORMS: dict[str, ApifyPlatform] = {
         build_input=_immobilier_ch_input,
         assume_sale=True,
         note="Prêt pour un essai en ligne de commande ; ≈ 0.01 $ par annonce (10× Comparis).",
+    ),
+    "properstar": ApifyPlatform(
+        key="properstar",
+        label="Properstar",
+        default_actor="memo23/properstar-leads-scraper",
+        actor_env="APIFY_PROPERSTAR_ACTOR_ID",
+        start_urls=properstar_search_urls,
+        build_input=_properstar_input,
+        assume_sale=True,
+        note="≈ 0.0008 $ par annonce + 0.005 $ par lancement (essai NE : 0.009 $ pour 5).",
     ),
 }
 

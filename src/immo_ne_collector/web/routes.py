@@ -426,10 +426,13 @@ async def export_properties_csv(
     writer.writeheader()
     writer.writerows(property_to_export_row(row) for row in rows)
     stamp = datetime.now(LOCAL_TZ).strftime("%Y%m%d-%H%M")
+    # Canton dans le nom du fichier (« proprietes_NE_… ») ; seulement un code connu.
+    code = (canton or "").strip().upper()
+    prefix = f"proprietes_{code}" if code in ROMANDY_CANTONS else "proprietes"
     return Response(
         "\ufeff" + buffer.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="proprietes_{stamp}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{prefix}_{stamp}.csv"'},
     )
 
 

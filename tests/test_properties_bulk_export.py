@@ -347,6 +347,25 @@ async def test_bouton_export_reprend_les_filtres():
     assert "city=Bevaix" in href and "sort=area_desc" in href
 
 
+@pytest.mark.db
+async def test_export_csv_par_canton():
+    await _add(title="Neuchâtel", city="Bevaix", raw_data={"detected_canton": "NE"})
+    await _add(title="Vaud", city="Yverdon", raw_data={"detected_canton": "VD"})
+    async with _client() as http:
+        page = (await http.get("/properties?canton=NE")).text
+        resp = await http.get("/properties/export.csv?canton=ne")
+        all_rows = await http.get("/properties/export.csv")
+    assert "Exporter en CSV (NE)" in page
+    href = page.split('href="/properties/export.csv?')[1].split('"')[0]
+    assert "canton=NE" in href
+    rows = list(
+        csv.DictReader(io.StringIO(resp.content.decode("utf-8").lstrip("\ufeff")), delimiter=";")
+    )
+    assert [r["title"] for r in rows] == ["Neuchâtel"]
+    assert 'filename="proprietes_NE_' in resp.headers["content-disposition"]
+    assert 'filename="proprietes_2' in all_rows.headers["content-disposition"]
+
+
 # --- Faux brouillons ---------------------------------------------------------------------
 
 

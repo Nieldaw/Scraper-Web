@@ -108,7 +108,7 @@ class ApifyUsage(Base):
     actor_id: Mapped[str] = mapped_column(String(200), index=True)
     cost: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=Decimal("0"))  # en USD
     status: Mapped[str] = mapped_column(String(40))  # ex. SUCCEEDED, FAILED, ABORTED, TIMED-OUT
-    # Site visé (homegate, immoscout, comparis, immobilier_ch) ; NULL pour les appels avant v5.
+    # Site visé (homegate, immoscout, comparis, immobilier_ch, properstar) ; NULL pour les appels avant v5.
     platform: Mapped[str | None] = mapped_column(String(40), index=True)
     items: Mapped[int | None] = mapped_column(Integer)  # annonces reçues du dataset
 

@@ -19,6 +19,7 @@ SOURCE_LABELS = {
     "urbanhome": "Urbanhome",
     "aclado": "Aclado",
     "acheter_louer": "Acheter-Louer",
+    "properstar": "Properstar",
 }
 
 _BLOCK_HINT = (

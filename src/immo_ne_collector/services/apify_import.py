@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -31,6 +32,10 @@ from immo_ne_collector.services.comparis_items import flatten_comparis_item, is_
 from immo_ne_collector.services.images import valid_http_url
 from immo_ne_collector.services.normalization import normalize_raw_listing
 from immo_ne_collector.services.persistence import PersistenceResult, persist_collection_batch
+from immo_ne_collector.services.properstar_items import (
+    flatten_properstar_item,
+    is_properstar_item,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +156,8 @@ def apify_item_to_raw_listing(
     """
     if is_comparis_item(item):  # état de page imbriqué (ad, basicInfo…), voir comparis_items
         item = flatten_comparis_item(item)
+    elif is_properstar_item(item):  # {listing, places, _itemUrl}, voir properstar_items
+        item = flatten_properstar_item(item)
     url = valid_http_url(_first(item, "url", "link", "detailUrl", "listingUrl", "href"))
     if not url:
         return None
@@ -166,6 +173,10 @@ def apify_item_to_raw_listing(
         if not item.get("price"):
             raw_data["price_on_request"] = True
             raw_data["price_text"] = price_on_request
+    if (properstar := item.get("properstar")) and not item.get("price"):
+        raw_data["price_on_request"] = True
+    if properstar and properstar.get("address_hidden"):
+        raw_data["address_hidden_by_agency"] = True
     if transaction_type == "unknown" and assume_sale:
         raw_data["transaction_type"] = "sale"
         raw_data["transaction_type_reason"] = "sale_search_start_url"
@@ -275,15 +286,99 @@ def _run_field(run: Any, *names: str) -> Any:
     return None
 
 
+RUN_COST_READS = 4
+RUN_COST_DELAY_SECONDS = 3.0
+
+
+def _as_dict(value: Any) -> dict[str, Any]:
+    """Run renvoyé par apify-client (dict ou modèle pydantic) → dict aux clés camelCase."""
+    if isinstance(value, Mapping):
+        return dict(value)
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        try:
+            return dump(by_alias=True)
+        except TypeError:
+            return dump()
+    return {}
+
+
+def _event_price(event: Mapping[str, Any]) -> Decimal | None:
+    price = event.get("eventPriceUsd")
+    if price is None:  # grille par palier sans prix résolu : palier FREE (le plus cher)
+        tiers = event.get("eventTieredPricingUsd") or {}
+        price = (tiers.get("FREE") or {}).get("tieredEventPriceUsd")
+    try:
+        return Decimal(str(price)) if price is not None else None
+    except InvalidOperation:
+        return None
+
+
+def run_cost_usd(run: Any) -> Decimal:
+    """Coût d'un run : ``usageTotalUsd``, ou plus si les événements facturés le montrent.
+
+    Bug /costs du 08.12.2026 : à la fin du run, ``usageTotalUsd`` ne compte souvent que le
+    lancement (0.005 $ enregistré pour 0.009 $ facturé, 0 $ pour Tutti), alors que
+    ``chargedEventCounts`` (événements facturés) et ``pricingInfo`` (prix de chaque événement)
+    sont déjà à jour : pour un acteur « paiement par événement », le coût est leur produit.
+    """
+    data = _as_dict(run)
+    try:
+        usage = Decimal(str(data.get("usageTotalUsd") or 0))
+    except InvalidOperation:
+        usage = Decimal("0")
+    counts = data.get("chargedEventCounts") or {}
+    events = ((data.get("pricingInfo") or {}).get("pricingPerEvent") or {}).get(
+        "actorChargeEvents"
+    ) or {}
+    charged = Decimal("0")
+    for name, count in counts.items() if isinstance(counts, Mapping) else []:
+        price = _event_price(events.get(name) or {})
+        if price is not None and isinstance(count, int | float) and count > 0:
+            charged += price * Decimal(str(count))
+    return max(usage, charged)
+
+
+def refresh_run_cost(
+    client: Any,
+    run: Any,
+    *,
+    reads: int = RUN_COST_READS,
+    delay: float = RUN_COST_DELAY_SECONDS,
+    sleep: Any = time.sleep,
+) -> Any:
+    """Run relu jusqu'à ce que son coût (``run_cost_usd``) se stabilise.
+
+    Complète ``run_cost_usd`` quand les compteurs d'événements eux-mêmes arrivent en retard :
+    relecture toutes les ``delay`` secondes, au plus ``reads`` fois, jusqu'à deux coûts égaux
+    et non nuls. Appel bloquant (``client`` synchrone) : à lancer dans un thread.
+    """
+    run_id = _run_field(run, "id")
+    if not run_id:
+        return run
+    latest, previous = run, run_cost_usd(run)
+    for _ in range(reads):
+        sleep(delay)
+        try:
+            fresh = client.run(str(run_id)).get()
+        except Exception as exc:  # le coût provisoire reste mieux que rien
+            logger.warning("Relecture du coût du run %s impossible : %s", run_id, exc)
+            break
+        if fresh is None:
+            break
+        latest = fresh
+        cost = run_cost_usd(fresh)
+        if cost == previous and cost > 0:
+            break
+        previous = cost
+    return latest
+
+
 def apify_usage_from_run(
     run: Any, actor_id: str, *, platform: str | None = None, items: int | None = None
 ) -> ApifyUsage:
     """Ligne ``apify_usage`` (page Coûts) à partir du run renvoyé par ``actor.call()``."""
-    cost = _run_field(run, "usageTotalUsd", "usage_total_usd")
-    try:
-        amount = Decimal(str(cost)) if cost is not None else Decimal("0")
-    except InvalidOperation:
-        amount = Decimal("0")
+    amount = run_cost_usd(run)
     status = str(_run_field(run, "status") or "UNKNOWN")
     return ApifyUsage(
         actor_id=actor_id,

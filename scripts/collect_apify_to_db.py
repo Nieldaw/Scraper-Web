@@ -6,8 +6,9 @@ Exemples :
     python3 scripts/collect_apify_to_db.py --cantons NE --from-json data/apify_ne.json  # sans API
     python3 scripts/collect_apify_to_db.py --platform immoscout --cantons NE --record-run
 
---platform choisit le site (homegate, immoscout, comparis, immobilier_ch) : acteur, URL de départ,
-format d'entrée et nom de source (<platform>_apify), voir services/apify_platforms.py.
+--platform choisit le site (homegate, immoscout, comparis, immobilier_ch, properstar) : acteur,
+URL de départ, format d'entrée et nom de source (<platform>_apify),
+voir services/apify_platforms.py.
 --record-run inscrit l'exécution dans daily_runs (page
 « Collectes ») : c'est ainsi que le lance services/scraping_manager.py.
 
@@ -39,6 +40,7 @@ from immo_ne_collector.services.apify_import import (
     ApifyImportReport,
     apify_usage_from_run,
     import_apify_items,
+    refresh_run_cost,
     run_dataset_id,
 )
 from immo_ne_collector.services.apify_platforms import PLATFORMS as PLATFORM_REGISTRY
@@ -271,6 +273,8 @@ async def main(argv: list[str] | None = None) -> int:
         if run is None:
             fail(canton, "l'acteur n'a renvoyé aucun run.")
             continue
+        # Coût définitif : relu quelques secondes après la fin (sinon sous-estimé sur /costs).
+        run = await asyncio.to_thread(refresh_run_cost, client, run)
         # Coût enregistré dans tous les cas, même en --dry-run : l'appel a été facturé.
         dataset_id = run_dataset_id(run)
         if not dataset_id:
